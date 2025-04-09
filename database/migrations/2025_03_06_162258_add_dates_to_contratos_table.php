@@ -9,15 +9,24 @@ return new class extends Migration
     public function up()
     {
         Schema::table('contratos', function (Blueprint $table) {
-            $table->date('start_date')->nullable()->after('vigilador_id');
-            $table->date('end_date')->nullable()->after('start_date');
+            if (!Schema::hasColumn('contratos', 'start_date')) {
+                $table->date('start_date')->nullable()->after('vigilador_id');
+            }
+            if (!Schema::hasColumn('contratos', 'end_date')) {
+                $table->date('end_date')->nullable()->after('start_date');
+            }
         });
     }
 
     public function down()
     {
         Schema::table('contratos', function (Blueprint $table) {
-            $table->dropColumn(['start_date', 'end_date']);
+            if (Schema::hasColumn('contratos', 'start_date')) {
+                $table->dropColumn('start_date');
+            }
+            if (Schema::hasColumn('contratos', 'end_date')) {
+                $table->dropColumn('end_date');
+            }
         });
     }
 };

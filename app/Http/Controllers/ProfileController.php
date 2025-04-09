@@ -15,11 +15,26 @@ use App\Models\Notification;
 class ProfileController extends Controller
 {
     public function edit(Request $request)
-    {
-        return view('profile.edit', [
-            'user' => $request->user(),
-        ]);
-    }
+{
+    $user = $request->user();
+    $documents = $user->documents()
+                      ->orderBy('created_at', 'desc')
+                      ->get()
+                      ->pluck('verified', 'type')
+                      ->all();
+    $notifications = Notification::where('user_id', $user->id)
+                                 ->where('read', false)
+                                 ->orderBy('created_at', 'desc')
+                                 ->get();
+    \Log::info('Documentos de ' . $user->name . ': ' . json_encode($documents));
+    \Log::info('Notificaciones de ' . $user->name . ': ' . json_encode($notifications->toArray()));
+
+    return view('profile.edit', [
+        'user' => $user,
+        'documents' => $documents,
+        'notifications' => $notifications,
+    ]);
+}
 
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
@@ -53,6 +68,7 @@ class ProfileController extends Controller
         return Redirect::to('/');
     }
 
+
     // public function updatePicture(Request $request)
     // {
     //     $request->validate([
@@ -73,29 +89,40 @@ class ProfileController extends Controller
 
     public function uploadDocument(Request $request)
 {
+    $user = Auth::user();
+
     $request->validate([
-        'document' => 'required|file|mimes:pdf,jpg,png|max:2048',
-        'type' => 'required|in:DNI,Comprobante de dirección',
+        'document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
+        'type' => 'required|string',
     ]);
 
-    $user = Auth::user();
     $path = $request->file('document')->store('documents', 'public');
     $document = Document::create([
         'user_id' => $user->id,
         'file_path' => basename($path),
         'type' => $request->type,
+        'verified' => false,
     ]);
 
-    // Notificar a todos los administradores
     $admins = User::where('role', 'admin')->get();
+    \Log::info("Admins encontrados: " . $admins->count());
+    $message = $request->type === 'Selfie'
+        ? "El usuario {$user->name} ha subido una selfie para aprobación. Documento ID: {$document->id}"
+        : "El usuario {$user->name} ha subido un documento ({$request->type}) para verificación. Documento ID: {$document->id}";
+
     foreach ($admins as $admin) {
+        \Log::info("Creando notificación para admin ID: {$admin->id}, mensaje: {$message}");
         Notification::create([
             'user_id' => $admin->id,
-            'message' => "El usuario {$user->name} ha subido un documento ({$document->type}) para verificación. Documento ID: {$document->id}",
-            'read' => false,
+            'message' => $message,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
     }
 
-    return redirect('/profile')->with('status', 'Documento subido. Espera la verificación del administrador.');
+    $status = $request->type === 'Selfie'
+        ? "Selfie subida y en espera de confirmación del administrador."
+        : "Documento ({$request->type}) subido y en espera de verificación del administrador.";
+    return redirect('/profile')->with('status', $status);
 }
 }

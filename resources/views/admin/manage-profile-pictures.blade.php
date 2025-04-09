@@ -22,23 +22,36 @@
             </div>
 
             @forelse ($users as $user)
-                <div class="bg-white dark:bg-gray-800 p-6 mb-4 rounded-lg shadow-sm flex items-center">
-                    <img src="{{ $user->profile_picture ? Storage::url('profiles/' . $user->profile_picture) : 'https://via.placeholder.com/150' }}" alt="Profile Picture" class="w-16 h-16 rounded-full mr-4">
-                    <div class="flex-1">
-                        <p><strong>Usuario:</strong> {{ $user->name }} ({{ $user->role }})</p>
-                        <form method="POST" action="{{ route('admin.update-profile-picture', $user->id) }}" enctype="multipart/form-data" class="mt-2">
-                            @csrf
-                            <div>
-                                <x-input-label for="profile_picture_{{ $user->id }}" :value="__('Nueva foto de perfil')" />
-                                <x-text-input id="profile_picture_{{ $user->id }}" name="profile_picture" type="file" class="mt-1 block w-full" />
-                                <x-input-error :messages="$errors->get('profile_picture')" class="mt-2" />
+                @php
+                    $selfie = $user->documents()->where('type', 'Selfie')
+                                              ->where(function ($query) {
+                                                  $query->where('verified', false)
+                                                        ->orWhereNull('verified');
+                                              })->first();
+                @endphp
+                @if ($selfie)
+                    <div class="bg-white dark:bg-gray-800 p-6 mb-4 rounded-lg shadow-sm flex items-center">
+                        <img src="{{ Storage::url('documents/' . $selfie->file_path) }}" alt="Selfie" class="w-16 h-16 rounded-full mr-4" onerror="this.src='https://via.placeholder.com/150'">
+                        <div class="flex-1">
+                            <p><strong>Usuario:</strong> {{ $user->name }} ({{ $user->role }})</p>
+                            <div class="mt-2 flex space-x-4">
+                                <!-- Botón Aprobar -->
+                                <form method="POST" action="{{ route('admin.update-profile-picture', $user->id) }}">
+                                    @csrf
+                                    <x-primary-button>{{ __('Aprobar') }}</x-primary-button>
+                                </form>
+                                <!-- Botón Rechazar -->
+                                <form method="POST" action="{{ route('admin.reject-profile-picture', $user->id) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-danger-button>{{ __('Rechazar') }}</x-danger-button>
+                                </form>
                             </div>
-                            <x-primary-button class="mt-2">{{ __('Actualizar') }}</x-primary-button>
-                        </form>
+                        </div>
                     </div>
-                </div>
+                @endif
             @empty
-                <p class="text-gray-600 dark:text-gray-400">No se encontraron usuarios.</p>
+                <p class="text-gray-600 dark:text-gray-400">No hay selfies pendientes de aprobación.</p>
             @endforelse
         </div>
     </div>

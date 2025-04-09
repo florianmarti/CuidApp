@@ -81,8 +81,10 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
     Route::get('/admin/verify-documents', [ZonaController::class, 'verifyDocuments'])->name('admin.verify-documents');
     Route::delete('/admin/verify-documents/{document}', [ZonaController::class, 'deleteDocument'])->name('admin.delete-document');
     Route::get('/admin/manage-profile-pictures', [ZonaController::class, 'manageProfilePictures'])->name('admin.manage-profile-pictures');
-    Route::post('/admin/manage-profile-pictures/{user}', [ZonaController::class, 'updateProfilePicture'])->name('admin.update-profile-picture');
-    Route::post('/admin/document/{document}/approve', [App\Http\Controllers\ZonaController::class, 'approveDocument'])->name('admin.document.approve');
+    Route::post('/admin/update-profile-picture/{user}', [ZonaController::class, 'updateProfilePicture'])->name('admin.update-profile-picture');
+    Route::delete('/admin/reject-profile-picture/{user}', [ZonaController::class, 'rejectProfilePicture'])->name('admin.reject-profile-picture');
+
+    Route::post('/admin/document/{document}/approve', [ZonaController::class, 'approveDocument'])->name('admin.document.approve');
     Route::post('/admin/phone/{user}/approve', [ZonaController::class, 'approvePhone'])->name('admin.phone.approve');
     Route::post('/admin/phone/{user}/reject', [ZonaController::class, 'rejectPhone'])->name('admin.phone.reject');
     Route::post('/admin/phone/{user}/add', [ZonaController::class, 'addPhone'])->name('admin.phone.add');

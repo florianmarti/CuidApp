@@ -24,6 +24,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'is_inactive',
         'confirmation_token',
         'is_confirmed',
+        'profile_picture_approved',
 
 
     ];
