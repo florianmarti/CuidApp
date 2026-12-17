@@ -47,6 +47,27 @@
             @endif
         </div>
 
+        @if ($user->role === 'vigilador')
+            <div class="space-y-4 rounded-md border border-gray-700 p-4">
+                <p class="text-sm text-gray-400">Estos datos salen en tus fotos de rondín y los usamos si te pasa algo durante el turno.</p>
+                <div>
+                    <x-input-label for="sobrenombre" value="Nombre o sobrenombre para tus fotos" />
+                    <x-text-input id="sobrenombre" name="sobrenombre" type="text" maxlength="40" class="mt-1 block w-full" :value="old('sobrenombre', $user->sobrenombre)" placeholder="Por ejemplo: Chava" />
+                    <x-input-error class="mt-2" :messages="$errors->get('sobrenombre')" />
+                </div>
+                <div>
+                    <x-input-label for="contacto_emergencia_nombre" value="Contacto de emergencia (nombre)" />
+                    <x-text-input id="contacto_emergencia_nombre" name="contacto_emergencia_nombre" type="text" class="mt-1 block w-full" :value="old('contacto_emergencia_nombre', $user->contacto_emergencia_nombre)" />
+                    <x-input-error class="mt-2" :messages="$errors->get('contacto_emergencia_nombre')" />
+                </div>
+                <div>
+                    <x-input-label for="contacto_emergencia_telefono" value="Contacto de emergencia (teléfono)" />
+                    <x-text-input id="contacto_emergencia_telefono" name="contacto_emergencia_telefono" type="tel" class="mt-1 block w-full" :value="old('contacto_emergencia_telefono', $user->contacto_emergencia_telefono)" />
+                    <x-input-error class="mt-2" :messages="$errors->get('contacto_emergencia_telefono')" />
+                </div>
+            </div>
+        @endif
+
         <div class="flex items-center gap-4">
             <x-primary-button>{{ __('Save') }}</x-primary-button>
 

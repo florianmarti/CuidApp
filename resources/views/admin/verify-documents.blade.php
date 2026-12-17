@@ -42,10 +42,12 @@
                                     @csrf
                                     <button type="submit" class="text-green-600 hover:underline" onclick="return confirm('¿Estás seguro de aprobar este documento?')">Aprobar</button>
                                 </form>
-                                <form action="{{ route('admin.delete-document', $document->id) }}" method="POST" class="inline">
+                                <form action="{{ route('admin.delete-document', $document->id) }}" method="POST" class="inline-flex flex-wrap items-center gap-2">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="text-red-600 hover:underline" onclick="return confirm('¿Estás seguro de eliminar este documento?')">Eliminar</button>
+                                    <input type="text" name="motivo" maxlength="200" placeholder="Motivo del rechazo (opcional)"
+                                        class="rounded-md border-gray-600 bg-gray-900 text-sm text-gray-100">
+                                    <button type="submit" class="text-red-600 hover:underline" onclick="return confirm('¿Rechazar este documento? El guardia recibirá el aviso.')">Rechazar</button>
                                 </form>
                             </div>
                         </div>

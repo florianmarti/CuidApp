@@ -27,6 +27,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'profile_picture',
         'address',
         'phone_number',
+        'sobrenombre',
+        'contacto_emergencia_nombre',
+        'contacto_emergencia_telefono',
     ];
 
     protected $hidden = [
@@ -43,6 +46,75 @@ class User extends Authenticatable implements MustVerifyEmail
         'phone_verified' => 'boolean',
         'profile_picture_approved' => 'boolean',
     ];
+
+    /**
+     * Documentos que el admin debe aprobar antes de que un guardia pueda
+     * registrar rondines (Fase 2).
+     */
+    public const DOCUMENTOS_EXPEDIENTE = ['DNI', 'Antecedentes penales', 'Selfie'];
+
+    /**
+     * Lo que le falta al expediente del guardia, en palabras para mostrarle.
+     * Lista vacía = expediente completo.
+     *
+     * @return list<string>
+     */
+    public function faltantesDelExpediente(): array
+    {
+        $faltan = [];
+        $aprobados = $this->documents()->where('verified', true)->pluck('type')->all();
+
+        $nombres = ['DNI' => 'INE aprobada', 'Antecedentes penales' => 'Antecedentes penales aprobados', 'Selfie' => 'Foto (selfie) aprobada'];
+        foreach (self::DOCUMENTOS_EXPEDIENTE as $tipo) {
+            if (! in_array($tipo, $aprobados, true)) {
+                $faltan[] = $nombres[$tipo];
+            }
+        }
+
+        if (! $this->phone_verified) {
+            $faltan[] = 'Teléfono verificado por el admin';
+        }
+
+        if (blank($this->contacto_emergencia_nombre) || blank($this->contacto_emergencia_telefono)) {
+            $faltan[] = 'Contacto de emergencia (en tu perfil)';
+        }
+
+        return $faltan;
+    }
+
+    /** Un guardia puede hacer rondines si está activo y su expediente está completo. */
+    public function puedeHacerRondines(): bool
+    {
+        return $this->role === 'vigilador'
+            && ! $this->is_suspended
+            && ! $this->is_inactive
+            && $this->faltantesDelExpediente() === [];
+    }
+
+    /** Contratos vigentes de este guardia (normalmente uno). */
+    public function contratosVigentes()
+    {
+        return Contrato::vigente()->where('vigilador_id', $this->id)->with('zona')->orderBy('start_date')->get();
+    }
+
+    public function contratoVigenteEn(int $zonaId): ?Contrato
+    {
+        return Contrato::vigente()->where('vigilador_id', $this->id)->where('zona_id', $zonaId)->first();
+    }
+
+    /** Lo que se estampa en sus fotos: el sobrenombre o "Nombre A." */
+    public function nombreParaFoto(): string
+    {
+        if (filled($this->sobrenombre)) {
+            return $this->sobrenombre;
+        }
+
+        $partes = preg_split('/\s+/', trim((string) $this->name)) ?: [];
+        $nombre = $partes[0] ?? 'Guardia';
+        $apellido = $partes[1] ?? '';
+
+        return $apellido !== '' ? $nombre.' '.mb_substr($apellido, 0, 1).'.' : $nombre;
+    }
 
     public function isAdmin(): bool
     {
