@@ -37,7 +37,7 @@
                             <p><strong>Tipo:</strong> {{ $document->type }}</p>
                             <p><strong>ID del documento:</strong> {{ $document->id }}</p>
                             <div class="mt-2 flex items-center space-x-4">
-                                <a href="{{ Storage::url('documents/' . $document->file_path) }}" target="_blank" class="text-blue-600 hover:underline">Ver/Descargar documento</a>
+                                <a href="{{ route('documents.show', $document) }}" target="_blank" class="text-blue-600 hover:underline">Ver/Descargar documento</a>
                                 <form action="{{ route('admin.document.approve', $document->id) }}" method="POST" class="inline">
                                     @csrf
                                     <button type="submit" class="text-green-600 hover:underline" onclick="return confirm('¿Estás seguro de aprobar este documento?')">Aprobar</button>
@@ -62,10 +62,10 @@
                     @forelse ($usersWithPendingPhone as $user)
                         <div class="bg-gray-100 dark:bg-gray-700 p-4 mb-4 rounded-md">
                             <p><strong>Usuario:</strong> {{ $user->name }}</p>
-                            <p><strong>Teléfono:</strong> {{ $user->phone_number ?? 'No registrado' }}</p>
+                            <p><strong>Teléfono:</strong> {{ $user->phone_number ? \App\Support\PhoneNumber::display($user->phone_number) : 'No registrado' }}</p>
                             @if ($user->phone_number)
                                 <div class="mt-2 flex items-center space-x-4">
-                                    <a href="https://wa.me/54{{ preg_replace('/\D/', '', $user->phone_number) }}" target="_blank" class="text-blue-600 hover:underline">Enviar WhatsApp</a>
+                                    <a href="{{ \App\Support\PhoneNumber::whatsappUrl($user->phone_number) }}" target="_blank" rel="noopener" class="text-blue-600 hover:underline">Enviar WhatsApp</a>
                                     <form action="{{ route('admin.phone.approve', $user->id) }}" method="POST" class="inline">
                                         @csrf
                                         <button type="submit" class="text-green-600 hover:underline">Aprobar</button>
@@ -79,7 +79,7 @@
                                 <form action="{{ route('admin.phone.add', $user->id) }}" method="POST" class="mt-2">
                                     @csrf
                                     <x-input-label for="phone_number_{{ $user->id }}" :value="__('Agregar número')" />
-                                    <x-text-input id="phone_number_{{ $user->id }}" name="phone_number" type="text" class="mt-1 block w-full" placeholder="(341) 227 6213" />
+                                    <x-text-input id="phone_number_{{ $user->id }}" name="phone_number" type="text" class="mt-1 block w-full" placeholder="55 1234 5678" />
                                     <x-input-error :messages="$errors->get('phone_number')" class="mt-2" />
                                     <x-primary-button class="mt-2">{{ __('Agregar y verificar') }}</x-primary-button>
                                 </form>

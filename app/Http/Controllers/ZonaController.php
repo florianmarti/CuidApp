@@ -8,10 +8,10 @@ use App\Models\Contrato;
 use App\Models\Document;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class ZonaController extends Controller
 {
@@ -33,13 +33,25 @@ class ZonaController extends Controller
 
     public function store(Request $request)
     {
+        $user = Auth::user();
+
+        // La misma regla que en create(): antes solo se revisaba al mostrar el
+        // formulario, así que un POST directo podía crear zonas de más.
+        if ($user->role !== 'user') {
+            return redirect('/dashboard')->with('error', 'Solo los usuarios pueden crear zonas.');
+        }
+
+        if ($user->zonas()->exists()) {
+            return redirect('/dashboard')->with('error', 'Ya has creado una zona. Solo puedes tener una zona activa.');
+        }
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
         ]);
 
         Zona::create([
             'name' => $request->name,
-            'user_id' => Auth::user()->id,
+            'user_id' => $user->id,
         ]);
 
         return redirect('/dashboard')->with('status', 'Zona creada exitosamente.');
@@ -49,12 +61,20 @@ class ZonaController extends Controller
     {
         $zona = Auth::user()->zonas()->first();
 
+        if (! $zona) {
+            return redirect()->route('zonas.create')->with('error', 'Primero crea tu zona.');
+        }
+
         return view('zonas.edit', ['zona' => $zona]);
     }
 
     public function update(Request $request)
     {
         $zona = Auth::user()->zonas()->first();
+
+        if (! $zona) {
+            return redirect()->route('zonas.create')->with('error', 'Primero crea tu zona.');
+        }
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -78,11 +98,16 @@ class ZonaController extends Controller
         $user = Auth::user();
         $zona = $user->zonas()->first();
 
+        // Antes esto tronaba con error 500 si el usuario aún no tenía zona.
+        if (! $zona) {
+            return redirect()->route('zonas.create')->with('error', 'Primero crea tu zona para poder pedir un vigilador.');
+        }
+
         $request->validate([
             'type' => ['required', 'in:Diurno,Nocturno'],
         ]);
 
-        if ($zona->contratos()->whereIn('status', ['pending', 'active'])->exists()) {
+        if ($zona->contratos()->whereIn('status', ['pending', 'offered', 'active'])->exists()) {
             return redirect('/dashboard')->with('error', 'Tu zona ya tiene una solicitud pendiente o un vigilador activo asignado.');
         }
 
@@ -95,16 +120,10 @@ class ZonaController extends Controller
             'status' => 'pending',
         ]);
 
-        // Notificar a todos los administradores
-        $admins = User::where('role', 'admin')->get();
-        foreach ($admins as $admin) {
-            Notification::create([
-                'user_id' => $admin->id,
-                'contrato_id' => $contrato->id,
-                'message' => "El usuario {$user->name} ha solicitado un vigilador para la zona: {$zona->name} (Turno: {$request->type}).",
-                'read' => false,
-            ]);
-        }
+        Notification::notifyAdmins(
+            "El usuario {$user->name} ha solicitado un vigilador para la zona: {$zona->name} (Turno: {$request->type}).",
+            ['contrato_id' => $contrato->id]
+        );
 
         return redirect('/dashboard')->with('status', 'Solicitud enviada al administrador.');
     }
@@ -122,28 +141,48 @@ class ZonaController extends Controller
         ]);
     }
 
-    public function assignVigilador($contrato)
+    /**
+     * Vigiladores a los que el admin puede ofrecer un contrato: rol vigilador,
+     * no suspendidos ni dados de baja, con al menos un documento aprobado y
+     * sin otro contrato activo.
+     */
+    private function eligibleVigiladores()
     {
-        $contrato = Contrato::findOrFail($contrato);
-        $vigiladores = User::where('role', 'vigilador')
-            ->whereDoesntHave('contratos', function ($query) {
-                $query->where('status', 'active');
-            })->get();
-
-        return view('admin.assign', ['contrato' => $contrato, 'vigiladores' => $vigiladores]);
+        return User::where('role', 'vigilador')
+            ->where('is_suspended', false)
+            ->where(fn ($q) => $q->where('is_inactive', false)->orWhereNull('is_inactive'))
+            ->whereHas('documents', fn ($q) => $q->where('verified', true))
+            ->whereDoesntHave('contratos', fn ($q) => $q->where('status', 'active'))
+            ->get();
     }
 
-    public function storeVigilador(Request $request, $contratoId)
+    public function assignVigilador(Contrato $contrato)
+    {
+        return view('admin.assign', ['contrato' => $contrato, 'vigiladores' => $this->eligibleVigiladores()]);
+    }
+
+    public function storeVigilador(Request $request, Contrato $contrato)
     {
         $request->validate([
-            'vigilador_id' => 'required|exists:users,id',
+            'vigilador_id' => 'required|integer|exists:users,id',
             'type' => 'required|string|in:Diurno,Nocturno',
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'required|date|after:start_date',
         ]);
 
-        $contrato = Contrato::findOrFail($contratoId);
+        if (! in_array($contrato->status, ['pending', 'offered'], true)) {
+            return redirect()->route('admin.contratos')->with('error', 'Este contrato ya no está esperando vigilador.');
+        }
+
         $vigilador = User::findOrFail($request->input('vigilador_id'));
+
+        if (! $vigilador->canReceiveOffers()) {
+            return back()->withInput()->with('error', 'Ese usuario no puede recibir ofertas: debe ser vigilador, estar activo y tener al menos un documento aprobado.');
+        }
+
+        if ($vigilador->contratos()->where('status', 'active')->exists()) {
+            return back()->withInput()->with('error', 'El vigilador seleccionado ya tiene un contrato activo.');
+        }
 
         $contrato->update([
             'vigilador_id' => $vigilador->id,
@@ -163,26 +202,27 @@ class ZonaController extends Controller
         return redirect('/dashboard')->with('status', 'Oferta enviada al vigilador.');
     }
 
-    public function offer($zona)
+    public function offer(Zona $zona)
     {
-        $zona = Zona::findOrFail($zona);
-        $vigiladores = User::where('role', 'vigilador')
-            ->whereDoesntHave('contratos', function ($query) {
-                $query->where('status', 'active');
-            })->get();
+        $vigiladores = $this->eligibleVigiladores();
 
         return view('admin.offer', compact('zona', 'vigiladores'));
     }
 
-    public function storeOffer(Request $request, $zonaId)
+    public function storeOffer(Request $request, Zona $zona)
     {
-        Log::info("Iniciando storeOffer para zona_id: {$zonaId}", $request->all());
+        $request->validate([
+            'vigilador_id' => 'required|integer|exists:users,id',
+            'type' => 'required|string|in:Diurno,Nocturno',
+        ]);
 
-        $zona = Zona::findOrFail($zonaId);
         $vigilador = User::findOrFail($request->input('vigilador_id'));
 
+        if (! $vigilador->canReceiveOffers()) {
+            return redirect('/admin/dashboard')->with('error', 'Ese usuario no puede recibir ofertas: debe ser vigilador, estar activo y tener al menos un documento aprobado.');
+        }
+
         if ($vigilador->contratos()->where('status', 'active')->exists()) {
-            Log::info("Vigilador {$vigilador->id} ya tiene un contrato activo.");
             return redirect('/admin/dashboard')->with('error', 'El vigilador seleccionado ya tiene un contrato activo.');
         }
 
@@ -194,7 +234,6 @@ class ZonaController extends Controller
                 'type' => $request->input('type'),
                 'status' => 'offered',
             ]);
-            Log::info("Contrato actualizado: id {$contrato->id}, status 'offered', vigilador_id {$vigilador->id}");
         } else {
             $contrato = Contrato::create([
                 'zona_id' => $zona->id,
@@ -202,11 +241,10 @@ class ZonaController extends Controller
                 'type' => $request->input('type'),
                 'status' => 'offered',
             ]);
-            Log::info("Contrato creado: id {$contrato->id}, status 'offered', vigilador_id {$vigilador->id}");
         }
 
-        Notification::where('user_id', $vigilador->id)
-            ->where('contrato_id', $contrato->id)
+        Notification::where('contrato_id', $contrato->id)->where('user_id', '!=', $vigilador->id)
+            ->whereHas('user', fn ($q) => $q->where('role', 'vigilador'))
             ->delete();
 
         Notification::create([
@@ -215,96 +253,119 @@ class ZonaController extends Controller
             'message' => "Te han ofrecido la zona: {$zona->name} (Turno: {$request->input('type')}). Acepta o rechaza en tu dashboard.",
             'read' => false,
         ]);
-        Log::info("Notificación creada para vigilador {$vigilador->id}");
 
         return redirect('/admin/dashboard')->with('status', 'Oferta enviada al vigilador.');
     }
 
-    public function acceptOffer($contratoId)
+    /**
+     * El vigilador acepta una oferta.
+     *
+     * Antes la ruta recibía un id y no revisaba de quién era el contrato: cualquier
+     * usuario con sesión podía aceptar contratos ajenos cambiando el número en la
+     * URL (eso se llama IDOR). Ahora Laravel busca el contrato por el {contrato} de
+     * la ruta (route model binding) y la ContratoPolicy decide si este usuario puede
+     * responderlo. Si no, Laravel corta con un 403.
+     */
+    public function acceptOffer(Contrato $contrato)
     {
-        $contrato = Contrato::findOrFail($contratoId);
+        Gate::authorize('respond', $contrato);
 
-        if (!Auth::check()) {
-            return redirect('/login')->with('error', 'Debes estar autenticado para aceptar una oferta.');
+        $vigilador = Auth::user();
+
+        if ($vigilador->contratos()->where('status', 'active')->where('id', '!=', $contrato->id)->exists()) {
+            return redirect('/dashboard')->with('error', 'Ya tienes un contrato activo. Termínalo antes de aceptar otro.');
         }
 
-        Notification::where('user_id', Auth::id())->where('contrato_id', $contrato->id)->delete();
-        Notification::where('user_id', Auth::id())
-            ->where('message', "Te han ofrecido la zona: {$contrato->zona->name} (Turno: {$contrato->type}) desde {$contrato->start_date} hasta {$contrato->end_date}. Acepta o rechaza en tu dashboard.")
-            ->delete();
+        // Quitamos el aviso de la oferta: ya se respondió.
+        Notification::where('user_id', $vigilador->id)->where('contrato_id', $contrato->id)->delete();
 
         $contrato->update(['status' => 'active']);
 
-        if ($contrato->zona && $contrato->zona->user) {
+        $rango = $contrato->start_date && $contrato->end_date
+            ? ' desde '.$contrato->start_date->toDateString().' hasta '.$contrato->end_date->toDateString()
+            : '';
+
+        if ($contrato->zona && $contrato->zona->user_id) {
             Notification::create([
-                'user_id' => $contrato->zona->user->id,
+                'user_id' => $contrato->zona->user_id,
                 'contrato_id' => $contrato->id,
-                'message' => "El vigilador " . Auth::user()->name . " ha aceptado tu solicitud para la zona: {$contrato->zona->name} (Turno: {$contrato->type}) desde " . $contrato->start_date->toDateString() . " hasta " . $contrato->end_date->toDateString() . ".",
+                'message' => "El vigilador {$vigilador->name} aceptó cuidar tu zona {$contrato->zona->name} (Turno: {$contrato->type}){$rango}.",
                 'read' => false,
             ]);
         }
 
-        $admin = User::where('role', 'admin')->first();
-        if ($admin) {
-            Notification::create([
-                'user_id' => $admin->id,
-                'contrato_id' => $contrato->id,
-                'message' => "El vigilador " . Auth::user()->name . " ha aceptado la oferta para la zona: {$contrato->zona->name} (Turno: {$contrato->type}) desde " . $contrato->start_date->toDateString() . " hasta " . $contrato->end_date->toDateString() . ".",
-                'read' => false,
-            ]);
-        }
+        Notification::notifyAdmins(
+            "El vigilador {$vigilador->name} aceptó la oferta para la zona: {$contrato->zona?->name} (Turno: {$contrato->type}){$rango}.",
+            ['contrato_id' => $contrato->id]
+        );
 
         return redirect('/dashboard')->with('status', 'Oferta aceptada exitosamente.');
     }
 
-    public function rejectOffer($contratoId)
+    /**
+     * El vigilador rechaza una oferta.
+     *
+     * Antes se borraba el contrato y se creaba otro nuevo, con lo que se perdía el
+     * historial. Ahora el mismo contrato vuelve a "pending" sin vigilador, y se
+     * suma un rechazo al contador del vigilador (el admin lo usa para decidir
+     * suspensiones).
+     */
+    public function rejectOffer(Contrato $contrato)
     {
-        $contrato = Contrato::findOrFail($contratoId);
+        Gate::authorize('respond', $contrato);
+
+        $vigilador = Auth::user();
         $zona = $contrato->zona;
 
-        Notification::where('user_id', Auth::id())->where('contrato_id', $contrato->id)->delete();
-        Notification::where('user_id', Auth::id())
-            ->where('message', "Te han ofrecido la zona: {$zona->name} (Turno: {$contrato->type}) desde {$contrato->start_date} hasta {$contrato->end_date}. Acepta o rechaza en tu dashboard.")
-            ->delete();
+        Notification::where('user_id', $vigilador->id)->where('contrato_id', $contrato->id)->delete();
 
-        $contrato->delete();
-
-        $newContrato = Contrato::create([
-            'zona_id' => $zona->id,
-            'user_id' => $zona->user_id,
-            'type' => $contrato->type,
+        $contrato->update([
+            'vigilador_id' => null,
+            'start_date' => null,
+            'end_date' => null,
             'status' => 'pending',
         ]);
 
-        Notification::create([
-            'user_id' => User::where('role', 'admin')->first()->id,
-            'contrato_id' => $newContrato->id,
-            'message' => "El vigilador " . Auth::user()->name . " ha rechazado la oferta para la zona: {$zona->name} (Turno: {$contrato->type}).",
-            'read' => false,
-        ]);
+        $vigilador->forceFill(['rejection_count' => (int) $vigilador->rejection_count + 1])->save();
 
-        return redirect('/dashboard')->with('status', 'Oferta rechazada exitosamente.');
+        Notification::notifyAdmins(
+            "El vigilador {$vigilador->name} rechazó la oferta para la zona: {$zona?->name} (Turno: {$contrato->type}). La solicitud volvió a pendientes.",
+            ['contrato_id' => $contrato->id]
+        );
+
+        return redirect('/dashboard')->with('status', 'Oferta rechazada.');
     }
 
+    /**
+     * El vigilador marca que empieza o termina su turno.
+     *
+     * Es lo que el vigilador declara, no una verificación: los rondines con
+     * hora, foto y ubicación llegan en la Fase 2.
+     */
     public function toggleWorking(Request $request, Contrato $contrato)
-{
-    $vigilador = $contrato->vigilador;
-    $contrato->is_working = !$contrato->is_working;
-    $contrato->save();
+    {
+        Gate::authorize('toggleWorking', $contrato);
 
-    $message = $contrato->is_working
-        ? "El vigilador {$vigilador->name} está activo en la zona {$contrato->zona->address}."
-        : "El vigilador {$vigilador->name} está inactivo en la zona {$contrato->zona->address}.";
+        $vigilador = Auth::user();
+        $contrato->is_working = ! $contrato->is_working;
+        $contrato->save();
 
-    Notification::create([
-        'notifiable_id' => $contrato->zona->user_id,
-        'notifiable_type' => User::class,
-        'message' => $message,
-        'read' => false,
-    ]);
+        $zonaNombre = $contrato->zona?->name ?? 'tu zona';
+        $message = $contrato->is_working
+            ? "El vigilador {$vigilador->name} marcó que empezó su turno en {$zonaNombre}."
+            : "El vigilador {$vigilador->name} marcó que terminó su turno en {$zonaNombre}.";
 
-    return redirect()->back()->with('status', 'Estado actualizado.');
-}
+        if ($contrato->zona?->user_id) {
+            Notification::create([
+                'user_id' => $contrato->zona->user_id,
+                'contrato_id' => $contrato->id,
+                'message' => $message,
+                'read' => false,
+            ]);
+        }
+
+        return redirect()->back()->with('status', 'Estado actualizado.');
+    }
 
     // Métodos relacionados con Selfies y Fotos de Perfil
     public function manageProfilePictures(Request $request)
@@ -335,17 +396,15 @@ class ZonaController extends Controller
             $selfie->verified = true;
             $selfie->save();
 
-            $user->profile_picture = $selfie->file_path;
-            $user->profile_picture_approved = true;
-            $user->save();
+            $user->forceFill([
+                'profile_picture' => $selfie->file_path,
+                'profile_picture_approved' => true,
+            ])->save();
 
-            \Log::info("Creando notificación de aprobación para user_id: {$user->id}");
             Notification::create([
                 'user_id' => $user->id,
                 'message' => "Tu selfie ha sido aprobada y ahora es tu foto de perfil.",
                 'read' => false,
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
         }
 
@@ -354,7 +413,6 @@ class ZonaController extends Controller
 
     public function rejectProfilePicture(Request $request, $userId)
     {
-        \Log::info("Llamando a rejectProfilePicture para user_id: {$userId}");
         $user = User::findOrFail($userId);
         $selfie = $user->documents()->where('type', 'Selfie')
                                     ->where(function ($query) {
@@ -362,16 +420,13 @@ class ZonaController extends Controller
                                     })->first();
 
         if ($selfie) {
-            Storage::disk('public')->delete('documents/' . $selfie->file_path);
+            $selfie->deleteFile();
             $selfie->delete();
 
-            \Log::info("Creando notificación de rechazo para user_id: {$user->id}");
             Notification::create([
                 'user_id' => $user->id,
-                'message' => "Tu selfie ha sido rechazada. Por favor, sube una nueva con mejor iluminación, enfoque claro y fondo blanco.",
+                'message' => "Tu selfie fue rechazada. Sube una nueva con buena luz, bien enfocada y con fondo blanco.",
                 'read' => false,
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
         }
 
@@ -389,16 +444,28 @@ class ZonaController extends Controller
                                     ->where('read', 0)
                                     ->get();
 
-        $documentIds = $notifications->map(function ($notification) {
-            if (preg_match('/Documento ID: (\d+)/', $notification->message, $matches)) {
-                return (int)$matches[1];
-            }
-            return null;
-        })->filter()->all();
+        $documentIds = $notifications->map(fn ($n) => self::documentIdFrom($n))->filter()->all();
 
         $documents = Document::whereIn('id', $documentIds)->get()->keyBy('id');
 
         return view('admin.dashboard', compact('zonas', 'notifications', 'documents'));
+    }
+
+    /**
+     * Saca el id del documento de un aviso. Los avisos nuevos lo traen en
+     * data['document_id']; los viejos solo en el texto ("Documento ID: 12").
+     */
+    public static function documentIdFrom(Notification $notification): ?int
+    {
+        if (! empty($notification->data['document_id'])) {
+            return (int) $notification->data['document_id'];
+        }
+
+        if (preg_match('/Documento ID: (\d+)/', (string) $notification->message, $matches)) {
+            return (int) $matches[1];
+        }
+
+        return null;
     }
 
     public function verifyDocuments(Request $request)
@@ -417,9 +484,6 @@ class ZonaController extends Controller
     ->with('user')
     ->get();
 
-    \Log::info("Documentos pendientes encontrados: " . $documents->count());
-    \Log::info("Detalles de documentos: " . $documents->toJson());
-
     $usersWithPendingPhone = User::where('phone_verified', 0)
                                  ->whereNotNull('phone_number')
                                  ->when($search, function ($query, $search) {
@@ -437,11 +501,9 @@ public function approveDocument($documentId)
     $document->save();
 
     Notification::create([
-        'user_id' => $document->user_id, // Añadido
+        'user_id' => $document->user_id,
         'message' => "Tu documento ({$document->type}) ha sido aprobado por el administrador.",
-        'read' => 0,
-        'created_at' => now(),
-        'updated_at' => now(),
+        'read' => false,
     ]);
 
     return redirect()->back()->with('status', 'Documento aprobado.');
@@ -450,11 +512,11 @@ public function approveDocument($documentId)
     public function approvePhone($userId)
     {
         $user = User::findOrFail($userId);
-        $user->update(['phone_verified' => true]);
+        $user->forceFill(['phone_verified' => true])->save();
 
         Notification::create([
             'user_id' => $user->id,
-            'message' => "Tu número de teléfono {$user->phone_number} ha sido verificado.",
+            'message' => 'Tu número de teléfono '.PhoneNumber::display($user->phone_number).' ha sido verificado.',
             'read' => false,
         ]);
 
@@ -463,17 +525,15 @@ public function approveDocument($documentId)
     public function deleteDocument($documentId)
 {
     $document = Document::findOrFail($documentId);
-    Storage::disk('public')->delete('documents/' . $document->file_path);
+    $document->deleteFile();
 
     Notification::create([
-        'user_id' => $document->user_id, // Añadido
-        'message' => "Tu documento ({$document->type}) ha sido rechazado. Por favor, sube uno nuevo.",
-        'read' => 0,
-        'created_at' => now(),
-        'updated_at' => now(),
+        'user_id' => $document->user_id,
+        'message' => "Tu documento ({$document->type}) fue rechazado. Sube uno nuevo desde tu perfil.",
+        'read' => false,
     ]);
 
-    $document->delete(); // Movido después de la notificación para asegurar que $document esté disponible
+    $document->delete();
 
     return redirect()->back()->with('status', 'Documento eliminado.');
 }
@@ -481,7 +541,7 @@ public function approveDocument($documentId)
     public function rejectPhone($userId)
     {
         $user = User::findOrFail($userId);
-        $user->update(['phone_number' => null, 'phone_verified' => false]);
+        $user->forceFill(['phone_number' => null, 'phone_verified' => false])->save();
 
         Notification::create([
             'user_id' => $user->id,
@@ -494,19 +554,26 @@ public function approveDocument($documentId)
 
     public function addPhone(Request $request, $userId)
     {
+        $user = User::findOrFail($userId);
+
+        // Normalizamos antes de validar, para que "55 1234 5678" y "5512345678"
+        // cuenten como el mismo número al revisar que no se repita.
+        $request->merge(['phone_number' => PhoneNumber::normalize($request->phone_number) ?? $request->phone_number]);
+
         $request->validate([
-            'phone_number' => ['required', 'string', 'max:255', 'regex:/^\d{10}$/', 'unique:users'],
+            'phone_number' => ['required', 'regex:/^\+52\d{10}$/', Rule::unique('users', 'phone_number')->ignore($user->id)],
+        ], [
+            'phone_number.regex' => 'Escribe un teléfono de México de 10 dígitos.',
         ]);
 
-        $user = User::findOrFail($userId);
-        $user->update([
+        $user->forceFill([
             'phone_number' => $request->phone_number,
             'phone_verified' => true,
-        ]);
+        ])->save();
 
         Notification::create([
             'user_id' => $user->id,
-            'message' => "Tu nuevo número de teléfono {$user->phone_number} ha sido agregado y verificado por el administrador.",
+            'message' => 'Tu nuevo número de teléfono '.PhoneNumber::display($user->phone_number).' fue agregado y verificado por el administrador.',
             'read' => false,
         ]);
 
@@ -525,16 +592,14 @@ public function approveDocument($documentId)
     {
         $user = User::findOrFail($userId);
 
-        Log::info("Inactivando vigilador: {$user->name}, is_inactive actual: {$user->is_inactive}");
-
         if ($user->is_inactive) {
             return redirect()->route('admin.vigiladores')->with('error', "El vigilador {$user->name} ya está inactivo.");
         }
 
-        $updated = $user->update([
+        $updated = $user->forceFill([
             'is_inactive' => true,
             'is_suspended' => false,
-        ]);
+        ])->save();
 
         if (!$updated) {
             return redirect()->route('admin.vigiladores')->with('error', "Error al inactivar al vigilador {$user->name}.");
@@ -558,7 +623,7 @@ public function approveDocument($documentId)
         }
 
         $newStatus = !$user->is_suspended;
-        $updated = $user->update(['is_suspended' => $newStatus]);
+        $updated = $user->forceFill(['is_suspended' => $newStatus])->save();
 
         if (!$updated) {
             return redirect()->route('admin.vigiladores')->with('error', 'Error al actualizar el estado del vigilador.');

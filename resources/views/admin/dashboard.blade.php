@@ -39,10 +39,10 @@
                     @forelse ($notifications as $notification)
                         <div class="p-4 mb-2 bg-gray-700 rounded-md">
                             <p>{{ $notification->message }}</p>
-                            @if (preg_match('/Documento ID: (\d+)/', $notification->message, $matches))
-                                @php $documentId = (int)$matches[1]; @endphp
+                            @php $documentId = \App\Http\Controllers\ZonaController::documentIdFrom($notification); @endphp
+                            @if ($documentId)
                                 @if (isset($documents[$documentId]))
-                                    <a href="{{ Storage::url('documents/' . $documents[$documentId]->file_path) }}" target="_blank" class="text-blue-400 hover:underline">Ver/Descargar documento</a>
+                                    <a href="{{ route('documents.show', $documents[$documentId]) }}" target="_blank" class="text-blue-400 hover:underline">Ver/Descargar documento</a>
                                 @else
                                     <p class="text-red-400">Documento no encontrado (ID: {{ $documentId }})</p>
                                 @endif

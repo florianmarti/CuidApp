@@ -1,40 +1,32 @@
 <?php
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Log;
 
 class EmailConfirmationController extends Controller
 {
-    public function confirm($token): RedirectResponse
+    public function confirm(string $token): RedirectResponse
     {
-        Log::info('Token recibido: ' . ($token ?? 'No recibido'));
+        // Ya no escribimos el token en el log: quien leyera el log podía
+        // confirmar cuentas ajenas.
+        //
+        // Buscamos por el hash del token. El segundo where es para cuentas
+        // registradas antes de la Fase 0, que tienen el token guardado en claro.
+        $user = User::where('confirmation_token', User::hashConfirmationToken($token))
+            ->orWhere('confirmation_token', $token)
+            ->first();
 
-        if (!$token) {
-            Log::warning('No se proporcionó token en la solicitud');
-            return redirect('/login')->with('error', 'Falta el token de confirmación.');
+        if (! $user) {
+            return redirect('/login')->with('error', 'El enlace de confirmación no es válido o ya se usó.');
         }
 
-        $user = User::where('confirmation_token', $token)->first();
-        Log::info('Usuario encontrado: ' . ($user ? $user->id : 'No encontrado'));
-
-        if (!$user) {
-            Log::warning('Token inválido o ya utilizado: ' . $token);
-            return redirect('/login')->with('error', 'Token inválido o ya utilizado.');
-        }
-
-        $updated = $user->update([
+        $user->forceFill([
             'is_confirmed' => true,
             'confirmation_token' => null,
-        ]);
-        Log::info('Usuario actualizado: ' . ($updated ? 'Sí' : 'No') . ' - ID: ' . $user->id);
-
-        if ($updated) {
-            Log::info('Valores después de actualizar: is_confirmed=' . $user->is_confirmed . ', confirmation_token=' . $user->confirmation_token);
-        }
+        ])->save();
 
         return redirect('/login')->with('status', 'Correo confirmado. Ahora puedes iniciar sesión.');
     }

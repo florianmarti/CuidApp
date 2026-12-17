@@ -27,7 +27,7 @@
             <!-- Mostrar foto de perfil -->
             <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
                 <div class="flex items-center mb-4">
-                    <img src="{{ $user->profile_picture && $user->profile_picture_approved ? Storage::url('documents/' . $user->profile_picture) : 'https://via.placeholder.com/150' }}"
+                    <img src="{{ $user->profile_picture && $user->profile_picture_approved ? route('profile.photo') : asset('images/avatar-placeholder.svg') }}"
                         alt="Profile Picture" class="w-24 h-24 rounded-full mr-4">
                     <div>
                         <h3 class="text-lg font-semibold dark:text-gray-200">{{ $user->name }}</h3>
@@ -70,7 +70,7 @@
             <!-- Información verificada -->
             <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
                 <h3 class="text-lg font-semibold dark:text-gray-200 mb-4">Información verificada</h3>
-                <p><strong>Teléfono:</strong> {{ $user->phone_number ?? 'No registrado' }}</p>
+                <p><strong>Teléfono:</strong> {{ $user->phone_number ? \App\Support\PhoneNumber::display($user->phone_number) : 'No registrado' }}</p>
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                     <strong>Estado del teléfono:</strong>
                     @if ($user->phone_verified)

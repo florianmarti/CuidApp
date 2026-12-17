@@ -4,7 +4,6 @@ namespace App\Notifications;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\Log;
 
 class ConfirmEmail extends Notification
 {
@@ -24,7 +23,6 @@ class ConfirmEmail extends Notification
 
     public function toMail($notifiable)
     {
-        Log::info('Generando enlace con token: ' . $this->token);
         return (new MailMessage)
                     ->subject('Confirma tu correo electrónico')
                     ->line('Haz clic en el botón para verificar tu cuenta.')

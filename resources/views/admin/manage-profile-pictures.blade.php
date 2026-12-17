@@ -31,7 +31,7 @@
                 @endphp
                 @if ($selfie)
                     <div class="bg-white dark:bg-gray-800 p-6 mb-4 rounded-lg shadow-sm flex items-center">
-                        <img src="{{ Storage::url('documents/' . $selfie->file_path) }}" alt="Selfie" class="w-16 h-16 rounded-full mr-4" onerror="this.src='https://via.placeholder.com/150'">
+                        <img src="{{ route('documents.show', $selfie) }}" alt="Selfie" class="w-16 h-16 rounded-full mr-4" onerror="this.src='{{ asset('images/avatar-placeholder.svg') }}'">
                         <div class="flex-1">
                             <p><strong>Usuario:</strong> {{ $user->name }} ({{ $user->role }})</p>
                             <div class="mt-2 flex space-x-4">

@@ -2,6 +2,8 @@
     <form method="POST" action="{{ route('register') }}">
         @csrf
 
+        <x-input-error :messages="$errors->get('error')" class="mb-4" />
+
         <!-- Name -->
         <div>
             <x-input-label for="name" :value="__('Name')" />
@@ -24,7 +26,7 @@
         <!-- Teléfono -->
         <div class="mt-4">
             <x-input-label for="phone_number" :value="__('Teléfono')" />
-            <x-text-input id="phone_number" class="block mt-1 w-full" type="text" name="phone_number" :value="old('phone_number')" required placeholder="ej:1234567890" />
+            <x-text-input id="phone_number" class="block mt-1 w-full" type="tel" name="phone_number" :value="old('phone_number')" required placeholder="10 dígitos, ej. 55 1234 5678" />
             <x-input-error :messages="$errors->get('phone_number')" class="mt-2" />
         </div>
         <!-- Rol -->

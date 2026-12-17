@@ -4,15 +4,16 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 use App\Notifications\ConfirmEmail;
 use Illuminate\Support\Str;
+use App\Models\Notification;
+use App\Support\PhoneNumber;
+use Illuminate\Support\Facades\Log;
 
 class RegisteredUserController extends Controller
 {
@@ -22,56 +23,62 @@ class RegisteredUserController extends Controller
     }
 
     public function store(Request $request): RedirectResponse
-{
-    try {
-        // Validar los datos
+    {
+        // Normalizamos el teléfono a +52XXXXXXXXXX antes de validar, para que la
+        // regla "unique" compare números en el mismo formato.
+        $request->merge([
+            'phone_number' => PhoneNumber::normalize($request->phone_number) ?? $request->phone_number,
+        ]);
+
+        // La validación va FUERA del try: si falla, Laravel regresa al formulario
+        // con los errores de cada campo, que es lo que queremos.
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users'],
             'address' => ['required', 'string', 'max:255'],
-            'phone_number' => ['required', 'string', 'max:255', 'unique:users'],
+            'phone_number' => ['required', 'regex:/^\+52\d{10}$/', 'unique:users,phone_number'],
             'role' => ['required', 'in:user,vigilador'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ], [
+            'phone_number.regex' => 'Escribe un teléfono de México de 10 dígitos.',
+            'phone_number.unique' => 'Ese teléfono ya está registrado.',
         ]);
 
-        $token = Str::random(60);
+        try {
+            $token = Str::random(60);
 
-        // Formatear el teléfono si es necesario (opcional)
-        $phone_number = preg_replace('/[^0-9]/', '', $request->phone_number); // Solo números
-        $phone_number = "(".substr($phone_number, 0, 3).") ".substr($phone_number, 3, 3)." ".substr($phone_number, 6, 4);
-
-        // Crear el usuario
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'address' => $request->address,
-            'phone_number' => $phone_number,
-            'phone_verified' => false,
-            'role' => $request->role,
-            'password' => Hash::make($request->password),
-            'confirmation_token' => $token,
-            'is_confirmed' => false,
-        ]);
-
-        // Notificación al admin
-        $admin = User::where('role', 'admin')->first();
-        if ($admin) {
-            $user->notifications()->create([
-                'user_id' => $admin->id,
-                'message' => "El usuario {$user->name} se ha registrado con el número de teléfono: {$user->phone_number}. Verifícalo.",
-                'read' => false,
-                'notifiable_id' => $user->id,
-                'notifiable_type' => User::class,
+            $user = new User([
+                'name' => $request->name,
+                'email' => $request->email,
+                'address' => $request->address,
+                'phone_number' => $request->phone_number,
+                'password' => Hash::make($request->password),
             ]);
+            // Campos de permisos: se asignan a propósito, fuera de $fillable.
+            $user->forceFill([
+                'role' => $request->role,
+                'phone_verified' => false,
+                'is_confirmed' => false,
+                // En la base guardamos solo el hash; el token en claro va en el correo.
+                'confirmation_token' => User::hashConfirmationToken($token),
+            ])->save();
+
+            Notification::notifyAdmins(
+                "El usuario {$user->name} se registró con el teléfono ".PhoneNumber::display($user->phone_number).'. Verifícalo.'
+            );
+
+            $user->notify(new ConfirmEmail($token));
+
+            return redirect('/login')->with('status', 'Revisa tu correo para confirmar tu cuenta.');
+        } catch (\Throwable $e) {
+            // Guardamos el detalle técnico en el log (sin datos del usuario) y al
+            // usuario le mostramos un mensaje general: los mensajes de excepción
+            // pueden revelar tablas, rutas o datos internos.
+            Log::error('Error al registrar usuario', ['exception' => get_class($e), 'message' => $e->getMessage()]);
+
+            return redirect()->back()
+                ->withErrors(['error' => 'No pudimos crear tu cuenta en este momento. Intenta de nuevo en unos minutos.'])
+                ->withInput($request->except('password', 'password_confirmation'));
         }
-
-        // Enviar correo de confirmación
-        $user->notify(new ConfirmEmail($token));
-
-        return redirect('/login')->with('status', 'Revisa tu correo para confirmar tu cuenta.');
-    } catch (\Exception $e) {
-        \Log::error('Error en registro de usuario: ' . $e->getMessage());
-        return redirect()->back()->withErrors(['error' => $e->getMessage()])->withInput();
     }
-}
 }

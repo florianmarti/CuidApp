@@ -29,7 +29,32 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'address' => fake()->streetAddress(),
+            'phone_number' => '+5255'.fake()->unique()->numerify('########'),
+            'role' => 'user',
+            'is_confirmed' => true,
+            'is_suspended' => false,
+            'is_inactive' => false,
         ];
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn () => ['role' => 'admin']);
+    }
+
+    /** Vigilador con un documento ya aprobado: puede recibir ofertas. */
+    public function vigilador(): static
+    {
+        return $this->state(fn () => ['role' => 'vigilador'])
+            ->afterCreating(function (\App\Models\User $user) {
+                $user->documents()->create(['file_path' => 'ine.jpg', 'type' => 'DNI', 'verified' => true]);
+            });
+    }
+
+    public function unconfirmed(): static
+    {
+        return $this->state(fn () => ['is_confirmed' => false]);
     }
 
     /**
