@@ -44,6 +44,11 @@ class User extends Authenticatable implements MustVerifyEmail
         'profile_picture_approved' => 'boolean',
     ];
 
+    public function casas()
+    {
+        return $this->belongsToMany(Casa::class)->withPivot('es_titular')->withTimestamps();
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
