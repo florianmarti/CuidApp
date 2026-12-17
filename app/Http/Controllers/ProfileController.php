@@ -7,10 +7,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Facades\Storage;
 use App\Models\Document;
-use App\Models\User;
 use App\Models\Notification;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -26,9 +25,6 @@ class ProfileController extends Controller
                                  ->where('read', false)
                                  ->orderBy('created_at', 'desc')
                                  ->get();
-    \Log::info('Documentos de ' . $user->name . ': ' . json_encode($documents));
-    \Log::info('Notificaciones de ' . $user->name . ': ' . json_encode($notifications->toArray()));
-
     return view('profile.edit', [
         'user' => $user,
         'documents' => $documents,
@@ -88,41 +84,57 @@ class ProfileController extends Controller
     // }
 
     public function uploadDocument(Request $request)
-{
-    $user = Auth::user();
+    {
+        $user = Auth::user();
 
-    $request->validate([
-        'document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
-        'type' => 'required|string',
-    ]);
-
-    $path = $request->file('document')->store('documents', 'public');
-    $document = Document::create([
-        'user_id' => $user->id,
-        'file_path' => basename($path),
-        'type' => $request->type,
-        'verified' => false,
-    ]);
-
-    $admins = User::where('role', 'admin')->get();
-    \Log::info("Admins encontrados: " . $admins->count());
-    $message = $request->type === 'Selfie'
-        ? "El usuario {$user->name} ha subido una selfie para aprobación. Documento ID: {$document->id}"
-        : "El usuario {$user->name} ha subido un documento ({$request->type}) para verificación. Documento ID: {$document->id}";
-
-    foreach ($admins as $admin) {
-        \Log::info("Creando notificación para admin ID: {$admin->id}, mensaje: {$message}");
-        Notification::create([
-            'user_id' => $admin->id,
-            'message' => $message,
-            'created_at' => now(),
-            'updated_at' => now(),
+        $request->validate([
+            'document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            // Antes aceptaba cualquier texto; ahora solo los tipos que conocemos.
+            'type' => ['required', 'string', Rule::in(Document::TYPES)],
         ]);
+
+        if ($request->type === 'Antecedentes penales' && $user->role !== 'vigilador') {
+            return back()->withErrors(['type' => 'Ese documento solo lo suben los vigiladores.']);
+        }
+
+        // Disco privado: el archivo NO queda accesible por una URL pública.
+        $path = $request->file('document')->store(Document::DIRECTORY, Document::DISK);
+
+        $document = Document::create([
+            'user_id' => $user->id,
+            'file_path' => basename($path),
+            'type' => $request->type,
+            'verified' => false,
+        ]);
+
+        $message = $request->type === 'Selfie'
+            ? "El usuario {$user->name} subió una selfie para aprobación."
+            : "El usuario {$user->name} subió un documento ({$request->type}) para verificación.";
+
+        Notification::notifyAdmins($message, ['data' => ['document_id' => $document->id]]);
+
+        $status = $request->type === 'Selfie'
+            ? 'Selfie subida y en espera de confirmación del administrador.'
+            : "Documento ({$request->type}) subido y en espera de verificación del administrador.";
+
+        return redirect('/profile')->with('status', $status);
     }
 
-    $status = $request->type === 'Selfie'
-        ? "Selfie subida y en espera de confirmación del administrador."
-        : "Documento ({$request->type}) subido y en espera de verificación del administrador.";
-    return redirect('/profile')->with('status', $status);
-}
+    /**
+     * Foto de perfil del usuario con sesión (su selfie aprobada).
+     */
+    public function photo(Request $request)
+    {
+        $user = $request->user();
+
+        $selfie = $user->profile_picture && $user->profile_picture_approved
+            ? $user->documents()->where('file_path', $user->profile_picture)->first()
+            : null;
+
+        if (! $selfie) {
+            return redirect(asset('images/avatar-placeholder.svg'));
+        }
+
+        return redirect()->route('documents.show', $selfie);
+    }
 }

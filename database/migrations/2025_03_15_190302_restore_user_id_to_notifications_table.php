@@ -9,6 +9,13 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Esta migración consulta INFORMATION_SCHEMA, que solo existe en MySQL/MariaDB.
+        // En SQLite (tests) la saltamos: junto con su pareja (fix/restore) el efecto
+        // neto es cero, porque una quita notifications.user_id y la otra lo repone.
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         Schema::table('notifications', function (Blueprint $table) {
             if (Schema::hasColumn('notifications', 'user_id')) {
                 // Verificar si la clave foránea ya existe
@@ -33,6 +40,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         Schema::table('notifications', function (Blueprint $table) {
             $table->dropForeign(['user_id']);
             $table->dropColumn('user_id');

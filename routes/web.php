@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\UserController;
 use App\Http\Controllers\ZonaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +38,10 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
     // Funcionalidades de Cuidapp
     // Route::post('/profile/picture', [ProfileController::class, 'updatePicture'])->name('profile.picture');
     Route::post('/profile/document', [ProfileController::class, 'uploadDocument'])->name('profile.document');
+    Route::get('/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
+
+    // Documentos privados: solo los ve su dueño o un admin (DocumentPolicy).
+    Route::get('/documents/{document}', [DocumentController::class, 'show'])->name('documents.show');
 
     // Gestión de zonas (usuarios)
     Route::get('/zonas/create', [ZonaController::class, 'create'])->name('zonas.create');
@@ -57,14 +61,10 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
     Route::post('/vigilador/toggle-working/{contrato}', [ZonaController::class, 'toggleWorking'])->name('vigilador.toggle-working');
 
     // Marcado de notificaciones como leídas
-    Route::patch('/notifications/read/{id}', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::patch('/notifications/read/{notification}', [NotificationController::class, 'markAsRead'])->name('notifications.read');
     // Eliminar en grupo las notificaciones
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
     Route::post('/notifications/delete-all', [NotificationController::class, 'deleteAll'])->name('notifications.deleteAll');
-    // Ruta de prueba
-    Route::get('/test', function () {
-        return view('zonas.create');
-    });
 });
 
 // Rutas para administradores (requiere rol 'admin')

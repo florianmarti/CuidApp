@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Support\AccountMessages;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -34,12 +35,12 @@ class AuthenticatedSessionController extends Controller
     }
     if ($request->user()->is_suspended) {
         Auth::logout();
-        return redirect('/login')->with('error', 'Tu cuenta ha sido suspendida. Por favor, comunícate con admin@example.com.');
+        return redirect('/login')->with('error', AccountMessages::suspended());
     }
 
     if ($request->user()->is_inactive) {
         Auth::logout();
-        return redirect('/')->with('error', 'Tu cuenta ha sido inactivada. Contacta al administrador para más información.');
+        return redirect('/')->with('error', AccountMessages::inactive());
     }
 
     return redirect()->intended(route('dashboard', absolute: false));

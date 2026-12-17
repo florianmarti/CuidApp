@@ -7,6 +7,7 @@
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <x-aviso-911 class="mb-6" />
             <!-- Mostrar mensajes de estado -->
             {{-- @if (session('status'))
                 <div class="bg-green-700 p-4 rounded-md mb-4 text-white">

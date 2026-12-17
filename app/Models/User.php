@@ -11,6 +11,15 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
+    /**
+     * Campos que se pueden llenar "en masa" (User::create / ->update con un array).
+     *
+     * Quitamos de aquí role, is_suspended, is_inactive, is_confirmed,
+     * confirmation_token, phone_verified y profile_picture_approved. Son campos de
+     * permisos: si algún día un formulario pasara $request->all() por error,
+     * nadie podría hacerse admin o desuspenderse solo. Donde el código sí debe
+     * cambiarlos, usa forceFill() a propósito.
+     */
     protected $fillable = [
         'name',
         'email',
@@ -18,25 +27,49 @@ class User extends Authenticatable implements MustVerifyEmail
         'profile_picture',
         'address',
         'phone_number',
-        'phone_verified',
-        'role',
-        'is_suspended',
-        'is_inactive',
-        'confirmation_token',
-        'is_confirmed',
-        'profile_picture_approved',
-
-
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'confirmation_token',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'is_confirmed' => 'boolean',
+        'is_suspended' => 'boolean',
+        'is_inactive' => 'boolean',
+        'phone_verified' => 'boolean',
+        'profile_picture_approved' => 'boolean',
     ];
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Un vigilador puede recibir ofertas si: tiene ese rol, no está suspendido
+     * ni inactivo, y el admin ya le aprobó al menos un documento.
+     */
+    public function canReceiveOffers(): bool
+    {
+        return $this->role === 'vigilador'
+            && ! $this->is_suspended
+            && ! $this->is_inactive
+            && $this->documents()->where('verified', true)->exists();
+    }
+
+    /**
+     * Guarda el token de confirmación de correo como hash (sha256).
+     * El token en claro solo viaja en el correo; si alguien lee la base de
+     * datos, no puede usarlo para confirmar cuentas ajenas.
+     */
+    public static function hashConfirmationToken(string $token): string
+    {
+        return hash('sha256', $token);
+    }
 
     public function zonas()
     {
@@ -44,7 +77,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
     public function hasVerifiedEmail()
     {
-        return $this->is_confirmed;
+        return (bool) $this->is_confirmed;
     }
 
 
