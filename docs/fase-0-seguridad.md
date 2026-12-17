@@ -20,6 +20,7 @@ sin exponer datos de vecinos y vigiladores.
 | Teléfonos en formatos mezclados y WhatsApp con +54 | Mensajes al país equivocado, duplicados | Todo en `+52XXXXXXXXXX` |
 | Migraciones con `INFORMATION_SCHEMA` | Los tests no corrían en SQLite | Se saltan fuera de MySQL (su efecto neto era cero) |
 | Ruta `/test` pública | Superficie innecesaria | Eliminada |
+| Dependencias de 2025 (Laravel 12.0.1) con 131 avisos de seguridad conocidos | Fallas públicas sin parchar en Laravel, Symfony y Guzzle | `composer update` dentro de las mismas versiones mayores (Laravel 12.77); `composer audit` queda en cero |
 | Sin aviso de emergencias | Un vecino podría creer que CuidApp reemplaza al 911 | Aviso visible en el dashboard y al pedir vigilador |
 
 ## Cómo desplegar esta fase
