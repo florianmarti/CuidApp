@@ -113,7 +113,7 @@
                 <tbody class="bg-gray-800 divide-y divide-gray-700">
                     @foreach ($activeContratos as $contrato)
                         <tr>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->zona->name }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->zona->name }} · <a href="{{ route('cobranza.index', $contrato->zona) }}" class="text-blue-300">cobranza</a></td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->vigilador->name }}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-100">
                                 {{ $contrato->is_working ? 'Trabajando' : 'No trabajando' }}

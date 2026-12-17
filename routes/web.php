@@ -5,6 +5,9 @@ use App\Http\Controllers\ZonaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\CobranzaController;
+use App\Http\Controllers\EstadoCuentaController;
+use App\Http\Controllers\StripeWebhookController;
 use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
@@ -65,7 +68,27 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
     // Eliminar en grupo las notificaciones
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
     Route::post('/notifications/delete-all', [NotificationController::class, 'deleteAll'])->name('notifications.deleteAll');
+
+    // Fase 1: estado de cuenta del vecino y pago en línea
+    Route::get('/mi-cuenta', [EstadoCuentaController::class, 'index'])->name('cuenta.index');
+    Route::post('/mi-cuenta/cargos/{cargo}/pagar', [EstadoCuentaController::class, 'pagar'])->name('cuenta.pagar');
+    Route::get('/mi-cuenta/cargos/{cargo}/pago-enviado', [EstadoCuentaController::class, 'pagoEnviado'])->name('cuenta.pago-enviado');
+    Route::get('/pagos/{pago}/comprobante', [CobranzaController::class, 'comprobante'])->name('pagos.comprobante');
+
+    // Fase 1: panel de cobranza de la zona (comité o admin, ver ZonaPolicy)
+    Route::get('/zonas/{zona}/cobranza', [CobranzaController::class, 'index'])->name('cobranza.index');
+    Route::put('/zonas/{zona}/cobranza/plan', [CobranzaController::class, 'guardarPlan'])->name('cobranza.plan');
+    Route::post('/zonas/{zona}/cobranza/casas', [CobranzaController::class, 'agregarCasa'])->name('cobranza.casas.store');
+    Route::post('/zonas/{zona}/cobranza/casas/{casa}/vecinos', [CobranzaController::class, 'vincularVecino'])->name('cobranza.casas.vecinos');
+    Route::post('/zonas/{zona}/cobranza/generar', [CobranzaController::class, 'generarCargos'])->name('cobranza.generar');
+    Route::post('/zonas/{zona}/cobranza/cargos/{cargo}/pagos', [CobranzaController::class, 'registrarPago'])->name('cobranza.pagos.store');
+    Route::post('/zonas/{zona}/cobranza/cargos/{cargo}/cancelar', [CobranzaController::class, 'cancelarCargo'])->name('cobranza.cargos.cancelar');
 });
+
+// Avisos de Stripe: sin sesión ni CSRF, protegidos por la firma de Stripe.
+Route::post('/stripe/webhook', StripeWebhookController::class)
+    ->middleware('stripe.firma')
+    ->name('stripe.webhook');
 
 // Rutas para administradores (requiere rol 'admin')
 Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function () {

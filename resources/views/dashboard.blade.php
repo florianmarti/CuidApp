@@ -60,6 +60,7 @@
                                 <a href="{{ route('zonas.contract') }}" class="text-blue-300 mt-2 inline-block">Contratar un vigilador</a>
                             @endif
                             <a href="{{ route('zonas.edit') }}" class="text-blue-300 mt-2 inline-block ml-4">Editar zona</a>
+                            <a href="{{ route('cobranza.index', $zona) }}" class="text-blue-300 mt-2 inline-block ml-4">Cobranza de la zona</a>
                             <!-- Mostrar contratos de la zona -->
                             @if ($userContracts->isNotEmpty())
                                 <h2 class="text-lg font-semibold mt-4">Estado de tus Zonas</h2>

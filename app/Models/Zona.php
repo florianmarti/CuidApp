@@ -20,4 +20,22 @@ class Zona extends Model
     {
         return $this->hasMany(Contrato::class, 'zona_id');
     }
+
+    public function plan()
+    {
+        return $this->hasOne(Plan::class);
+    }
+
+    public function casas()
+    {
+        return $this->hasMany(Casa::class);
+    }
+
+    /**
+     * Quién lleva la cobranza de la zona: quien la registró (el comité) o un admin.
+     */
+    public function gestionadaPor(User $user): bool
+    {
+        return $user->isAdmin() || (int) $this->user_id === (int) $user->id;
+    }
 }
