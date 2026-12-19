@@ -25,6 +25,18 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Datos del expediente del guardia (Fase 2). Son opcionales para
+            // vecinos; para un vigilador son requisito antes de hacer rondines.
+            'sobrenombre' => ['nullable', 'string', 'max:40'],
+            'contacto_emergencia_nombre' => ['nullable', 'string', 'max:120'],
+            'contacto_emergencia_telefono' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()-]{8,20}$/'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'contacto_emergencia_telefono.regex' => 'Escribe un teléfono válido, por ejemplo 55 1234 5678.',
         ];
     }
 }

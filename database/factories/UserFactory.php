@@ -52,6 +52,21 @@ class UserFactory extends Factory
             });
     }
 
+    /** Vigilador con el expediente completo: puede hacer rondines (Fase 2). */
+    public function vigiladorConExpediente(): static
+    {
+        return $this->state(fn () => [
+            'role' => 'vigilador',
+            'phone_verified' => true,
+            'contacto_emergencia_nombre' => 'María Pérez',
+            'contacto_emergencia_telefono' => '5512345678',
+        ])->afterCreating(function (\App\Models\User $user) {
+            foreach (\App\Models\User::DOCUMENTOS_EXPEDIENTE as $tipo) {
+                $user->documents()->create(['file_path' => 'doc.jpg', 'type' => $tipo, 'verified' => true]);
+            }
+        });
+    }
+
     public function unconfirmed(): static
     {
         return $this->state(fn () => ['is_confirmed' => false]);

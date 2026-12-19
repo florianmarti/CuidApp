@@ -25,6 +25,7 @@
                         <th class="px-6 py-3">Nombre</th>
                         <th class="px-6 py-3">Rechazos</th>
                         <th class="px-6 py-3">Estado</th>
+                        <th class="px-6 py-3">Expediente para rondines</th>
                         <th class="px-6 py-3">Acción</th>
                     </tr>
                 </thead>
@@ -40,6 +41,14 @@
                                     <span class="text-yellow-600">Suspendido</span>
                                 @else
                                     <span class="text-green-600">Activo</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 text-sm">
+                                @php($faltan = $vigilador->faltantesDelExpediente())
+                                @if ($faltan === [])
+                                    <span class="text-green-500">Completo</span>
+                                @else
+                                    <span class="text-yellow-500">Falta:</span> {{ implode(', ', $faltan) }}
                                 @endif
                             </td>
                             <td class="px-6 py-4">

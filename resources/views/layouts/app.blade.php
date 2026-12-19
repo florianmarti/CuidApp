@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name', 'Laravel') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('head')
 </head>
 <body class="font-sans antialiased bg-gray-900 text-gray-100">
     <div class="min-h-screen flex">
@@ -19,6 +20,8 @@
                     <a href="{{ route('admin.manage-profile-pictures') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.manage-profile-pictures') ? 'bg-gray-700' : '' }}">Fotos de Perfil</a>
                     <a href="{{ route('admin.contratos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.contratos') ? 'bg-gray-700' : '' }}">Contratos</a>
                     <a href="{{ route('admin.vigiladores') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.vigiladores') ? 'bg-gray-700' : '' }}">Vigiladores</a>
+                    <a href="{{ route('admin.puntos.zonas') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.puntos.*') ? 'bg-gray-700' : '' }}">Puntos de control</a>
+                    <a href="{{ route('admin.reportes.index') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.reportes.*') ? 'bg-gray-700' : '' }}">Reportes</a>
                 </nav>
             </aside>
             <div class="flex-1 ml-64">
@@ -43,5 +46,6 @@
             {{ $slot }}
         </main>
     </div>
+    @stack('scripts')
 </body>
 </html>

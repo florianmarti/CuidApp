@@ -25,6 +25,23 @@ class Contrato extends Model
         'is_working' => 'boolean',
     ];
 
+    /**
+     * Contratos que hoy autorizan a un guardia a trabajar en su predio:
+     * activos y con la fecha de hoy entre el inicio y el fin.
+     */
+    public function scopeVigente($query)
+    {
+        return $query->where('status', 'active')
+            ->where('start_date', '<=', now())
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()));
+    }
+
+    /** 'diurno' o 'nocturno', en minúsculas (en la base se guardan con mayúscula). */
+    public function tipoNormalizado(): string
+    {
+        return mb_strtolower((string) $this->type);
+    }
+
     public function zona()
     {
         return $this->belongsTo(Zona::class);

@@ -5,6 +5,10 @@ use App\Http\Controllers\ZonaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\MiTurnoController;
+use App\Http\Controllers\ReportePublicoController;
+use App\Http\Controllers\Admin\PuntoControlController;
+use App\Http\Controllers\Admin\ReporteController;
 use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
@@ -65,6 +69,14 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
     // Eliminar en grupo las notificaciones
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
     Route::post('/notifications/delete-all', [NotificationController::class, 'deleteAll'])->name('notifications.deleteAll');
+
+    // Fase 2: rondines del vigilador. Los POST llevan freno (throttle) contra
+    // dobles envíos: 10 por minuto por guardia.
+    Route::get('/mi-turno', [MiTurnoController::class, 'index'])->name('mi-turno');
+    Route::post('/mi-turno/puntos/{punto}/rondines', [MiTurnoController::class, 'storeRondin'])
+        ->middleware('throttle:rondines')->name('mi-turno.rondines.store');
+    Route::post('/mi-turno/incidentes', [MiTurnoController::class, 'storeIncidente'])
+        ->middleware('throttle:rondines')->name('mi-turno.incidentes.store');
 });
 
 // Rutas para administradores (requiere rol 'admin')
@@ -88,6 +100,29 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
     Route::post('/admin/phone/{user}/approve', [ZonaController::class, 'approvePhone'])->name('admin.phone.approve');
     Route::post('/admin/phone/{user}/reject', [ZonaController::class, 'rejectPhone'])->name('admin.phone.reject');
     Route::post('/admin/phone/{user}/add', [ZonaController::class, 'addPhone'])->name('admin.phone.add');
+
+    // Fase 2: puntos de control (mapa) y reportes.
+    Route::get('/admin/puntos', [PuntoControlController::class, 'zonas'])->name('admin.puntos.zonas');
+    Route::get('/admin/zonas/{zona}/puntos', [PuntoControlController::class, 'index'])->name('admin.puntos.index');
+    Route::post('/admin/zonas/{zona}/puntos', [PuntoControlController::class, 'store'])->name('admin.puntos.store');
+    Route::patch('/admin/puntos/{punto}', [PuntoControlController::class, 'update'])->name('admin.puntos.update');
+    Route::post('/admin/puntos/{punto}/activo', [PuntoControlController::class, 'toggle'])->name('admin.puntos.toggle');
+
+    Route::get('/admin/reportes', [ReporteController::class, 'index'])->name('admin.reportes.index');
+    Route::get('/admin/reportes/pdf', [ReporteController::class, 'pdf'])->name('admin.reportes.pdf');
+    Route::post('/admin/reportes/enlaces', [ReporteController::class, 'compartir'])->name('admin.reportes.compartir');
+    Route::post('/admin/reportes/enlaces/{reporte}/anular', [ReporteController::class, 'revocar'])->name('admin.reportes.revocar');
+    Route::get('/admin/evidencias/{tipo}/{id}', [ReporteController::class, 'evidencia'])
+        ->whereIn('tipo', ['rondin', 'incidente'])->whereNumber('id')->name('admin.evidencias');
+});
+
+// Reporte público para el dueño del predio (sin cuenta). La firma y la
+// vigencia se revisan dentro del controlador.
+Route::middleware('throttle:300,1')->group(function () {
+    Route::get('/r/{reporte}', [ReportePublicoController::class, 'show'])->name('reportes.publico');
+    Route::get('/r/{reporte}/pdf', [ReportePublicoController::class, 'pdf'])->name('reportes.publico.pdf');
+    Route::get('/r/{reporte}/fotos/{tipo}/{id}', [ReportePublicoController::class, 'foto'])
+        ->whereIn('tipo', ['rondin', 'incidente'])->whereNumber('id')->name('reportes.publico.foto');
 });
 
 // Rutas de autenticación (Breeze)

@@ -522,21 +522,31 @@ public function approveDocument($documentId)
 
         return redirect()->route('admin.verify-documents')->with('status', 'Número de teléfono aprobado.');
     }
-    public function deleteDocument($documentId)
-{
-    $document = Document::findOrFail($documentId);
-    $document->deleteFile();
+    public function deleteDocument(Request $request, $documentId)
+    {
+        // El motivo es opcional pero muy útil: el guardia sabe qué corregir
+        // (por ejemplo "la constancia tiene más de 3 meses").
+        $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:200']]);
 
-    Notification::create([
-        'user_id' => $document->user_id,
-        'message' => "Tu documento ({$document->type}) fue rechazado. Sube uno nuevo desde tu perfil.",
-        'read' => false,
-    ]);
+        $document = Document::findOrFail($documentId);
+        $document->deleteFile();
 
-    $document->delete();
+        $mensaje = "Tu documento ({$document->type}) fue rechazado.";
+        if (! empty($datos['motivo'])) {
+            $mensaje .= ' Motivo: '.$datos['motivo'].'.';
+        }
+        $mensaje .= ' Sube uno nuevo desde tu perfil.';
 
-    return redirect()->back()->with('status', 'Documento eliminado.');
-}
+        Notification::create([
+            'user_id' => $document->user_id,
+            'message' => $mensaje,
+            'read' => false,
+        ]);
+
+        $document->delete();
+
+        return redirect()->back()->with('status', 'Documento rechazado y guardia avisado.');
+    }
 
     public function rejectPhone($userId)
     {

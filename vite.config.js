@@ -4,7 +4,13 @@ import laravel from 'laravel-vite-plugin';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                'resources/js/mi-turno.js',
+                'resources/js/mapa-puntos.js',
+                'resources/js/reporte-mapa.js',
+            ],
             refresh: true,
         }),
     ],
