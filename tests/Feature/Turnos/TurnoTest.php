@@ -84,9 +84,27 @@ class TurnoTest extends TestCase
         return $this->actingAs($guardia)->postJson(route('mi-turno.llegada', $contrato), $this->ubicacion($metros, $precision));
     }
 
-    private function entregar(User $guardia, float $metros = 5)
+    private function entregar(User $guardia, float $metros = 5, bool $novedades = false, ?string $texto = null, bool $conFoto = false)
     {
-        return $this->actingAs($guardia)->postJson(route('mi-turno.entregar'), $this->ubicacion($metros));
+        $datos = $this->ubicacion($metros) + ['con_novedades' => $novedades ? 1 : 0, 'texto' => $texto];
+        if ($conFoto) {
+            $datos['foto'] = $this->foto();
+        }
+
+        return $this->actingAs($guardia)->postJson(route('mi-turno.entregar'), $datos);
+    }
+
+    private function aceptar(User $guardia, float $metros = 5)
+    {
+        return $this->actingAs($guardia)->postJson(route('mi-turno.aceptar'), $this->ubicacion($metros));
+    }
+
+    /** Relevo completo: llega, entrega sin novedades y acepta. */
+    private function relevoCompleto(User $saliente, User $entrante, Contrato $contratoEntrante): void
+    {
+        $this->llegada($entrante, $contratoEntrante)->assertCreated();
+        $this->entregar($saliente)->assertCreated();
+        $this->aceptar($entrante)->assertCreated();
     }
 
     private function foto(): UploadedFile
@@ -150,111 +168,6 @@ class TurnoTest extends TestCase
         $this->assertTrue($this->contratoJuan->fresh()->is_working);
     }
 
-    public function test_relevo_cara_a_cara_cierra_uno_abre_otro_y_guarda_el_retraso(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-
-        // Al día siguiente Pedro llega 12 minutos tarde.
-        Carbon::setTestNow('2026-12-21 13:12:00');
-        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
-        $relevo = Relevo::sole();
-        $this->assertSame('esperando', $relevo->estado);
-        $this->assertTrue(Turno::where('vigilador_id', $this->juan->id)->sole()->abierto(), 'Juan sigue en la zona hasta que entregue.');
-
-        Carbon::setTestNow('2026-12-21 13:14:00');
-        $this->entregar($this->juan)->assertCreated();
-
-        $relevo->refresh();
-        $this->assertSame('hecho', $relevo->estado);
-        $this->assertTrue($relevo->confirmado_por_saliente);
-        $this->assertSame(14, $relevo->diferencia_min, 'La hora del relevo es la del segundo toque.');
-
-        $turnoJuan = Turno::where('vigilador_id', $this->juan->id)->sole();
-        $turnoPedro = Turno::where('vigilador_id', $this->pedro->id)->sole();
-        $this->assertFalse($turnoJuan->abierto());
-        $this->assertSame('relevo', $turnoJuan->motivo_fin);
-        $this->assertTrue($turnoPedro->abierto());
-        $this->assertSame('2026-12-22 13:00:00', $turnoPedro->relevo_programado_en->utc()->format('Y-m-d H:i:s'));
-        $this->assertFalse($this->contratoJuan->fresh()->is_working);
-        $this->assertTrue($this->contratoPedro->fresh()->is_working);
-        $this->assertTrue(Notification::where('user_id', $this->juan->id)->where('message', 'like', 'Te relevó Pedro López%')->exists());
-    }
-
-    public function test_entregar_lejos_del_punto_no_cuenta(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
-
-        $this->entregar($this->juan, metros: 300)->assertUnprocessable()->assertJsonValidationErrors('distancia');
-        $this->assertSame('esperando', Relevo::sole()->estado);
-    }
-
-    public function test_si_el_saliente_no_confirma_en_15_minutos_el_relevo_se_hace_solo_y_avisa(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-        Carbon::setTestNow('2026-12-21 12:50:00'); // Pedro llega 10 min antes
-        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
-
-        Carbon::setTestNow('2026-12-21 13:04:00');
-        $this->artisan('turnos:revisar')->assertSuccessful();
-        $this->assertSame('esperando', Relevo::sole()->estado, 'Todavía no pasan 15 minutos.');
-
-        Carbon::setTestNow('2026-12-21 13:06:00');
-        $this->artisan('turnos:revisar')->assertSuccessful();
-
-        $relevo = Relevo::sole();
-        $this->assertSame('hecho', $relevo->estado);
-        $this->assertFalse($relevo->confirmado_por_saliente);
-        $this->assertSame(-10, $relevo->diferencia_min, 'Sin confirmación vale la hora de llegada del entrante.');
-        $this->assertTrue(Notification::where('user_id', $this->admin->id)->where('message', 'like', '%no tocó Entregar turno%')->exists());
-        $this->assertTrue(Turno::where('vigilador_id', $this->pedro->id)->sole()->abierto());
-    }
-
-    public function test_relevo_atrasado_avisa_a_los_15_minutos_y_a_las_2_horas_una_sola_vez(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-
-        Carbon::setTestNow('2026-12-21 13:10:00');
-        $this->artisan('turnos:revisar');
-        $this->assertSame(0, Notification::where('message', 'like', '%no ha llegado%')->count());
-
-        Carbon::setTestNow('2026-12-21 13:16:00');
-        $this->artisan('turnos:revisar');
-        $this->artisan('turnos:revisar');
-        $avisosAdmin = fn () => Notification::where('user_id', $this->admin->id)->where('message', 'like', '%no ha llegado%')->count();
-        $this->assertSame(1, $avisosAdmin());
-        $this->assertTrue(Notification::where('user_id', $this->zona->user_id)->where('message', 'like', '%no ha llegado%')->exists());
-
-        Carbon::setTestNow('2026-12-21 15:01:00');
-        $this->artisan('turnos:revisar');
-        $this->artisan('turnos:revisar');
-        $this->assertSame(2, $avisosAdmin());
-
-        // Sin cierre automático: Juan sigue en la zona.
-        $this->assertTrue(Turno::sole()->abierto());
-    }
-
-    public function test_el_balance_del_mes_es_justo_para_el_puntual_y_el_que_llega_tarde(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-        Carbon::setTestNow('2026-12-21 13:40:00'); // Pedro, 40 min tarde
-        $this->llegada($this->pedro, $this->contratoPedro);
-        $this->entregar($this->juan)->assertCreated();
-
-        Carbon::setTestNow('2026-12-22 12:55:00'); // Juan, 5 min antes
-        $this->llegada($this->juan, $this->contratoJuan);
-        $this->entregar($this->pedro)->assertCreated();
-
-        $balance = app(ControlDeTurnos::class)->balanceDelMes(CarbonImmutable::parse('2026-12-15'))->keyBy(fn ($f) => $f['guardia']->id);
-
-        // Juan se quedó 40 min de más esperando a Pedro y luego llegó 5 min
-        // antes a relevarlo: 45 min a su favor. Pedro, lo contrario.
-        $this->assertSame(45, $balance[$this->juan->id]['balance']);
-        $this->assertSame(0, $balance[$this->juan->id]['minutos_tarde']);
-        $this->assertSame(-45, $balance[$this->pedro->id]['balance']);
-        $this->assertSame(40, $balance[$this->pedro->id]['minutos_tarde']);
-    }
-
     public function test_el_admin_cierra_un_turno_con_motivo(): void
     {
         $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
@@ -303,37 +216,6 @@ class TurnoTest extends TestCase
         $this->assertSame(1, Rondin::count());
     }
 
-    public function test_el_admin_ve_turnos_ahora_y_la_pagina_de_relevos(): void
-    {
-        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
-        Carbon::setTestNow('2026-12-21 13:30:00');
-
-        $this->actingAs($this->admin)->get(route('admin.dashboard'))
-            ->assertOk()->assertSee('Turnos ahora')->assertSee('Relevo atrasado 30 min')->assertSee('Juan Pérez');
-        $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()->assertSee('Turnos ahora');
-        $this->actingAs($this->admin)->get(route('admin.turnos.ahora'))->assertOk()->assertSee('Predio Norte');
-
-        $this->llegada($this->pedro, $this->contratoPedro);
-        $this->entregar($this->juan);
-        $this->actingAs($this->admin)->get(route('admin.relevos', ['mes' => '2026-12']))
-            ->assertOk()->assertSee('30 min tarde')->assertSee('a su favor')->assertSee('en contra');
-
-        $this->actingAs($this->juan)->get(route('admin.relevos'))->assertRedirect();
-    }
-
-    public function test_mi_turno_muestra_el_boton_que_corresponde(): void
-    {
-        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('Marcar entrada');
-
-        $this->llegada($this->juan, $this->contratoJuan);
-        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('En la zona')->assertDontSee('Marcar entrada');
-        $this->actingAs($this->pedro)->get(route('mi-turno'))->assertOk()->assertSee('Llegué para el relevo');
-
-        $this->llegada($this->pedro, $this->contratoPedro);
-        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('Entregar turno');
-        $this->actingAs($this->pedro)->get(route('mi-turno'))->assertOk()->assertSee('Esperando la entrega');
-    }
-
     public function test_el_admin_cambia_la_hora_de_relevo_del_predio(): void
     {
         $this->actingAs($this->admin)->patch(route('admin.predios.hora-relevo', $this->zona), ['hora_relevo' => '08:30'])->assertRedirect();
@@ -352,5 +234,242 @@ class TurnoTest extends TestCase
 
         // Una sola solicitud en curso a la vez.
         $this->actingAs($zona->user)->post(route('zonas.contract.store'), ['type' => '24x24'])->assertSessionHas('error');
+    }
+
+    public function test_entrega_con_reporte_y_aceptacion_pasa_el_turno_y_mide_el_retraso_desde_la_llegada(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+
+        // Al día siguiente Pedro llega 12 minutos tarde.
+        Carbon::setTestNow('2026-12-21 13:12:00');
+        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
+        $relevo = Relevo::sole();
+        $this->assertSame('esperando_reporte', $relevo->estado);
+
+        // Con novedades hay que escribirlas.
+        Carbon::setTestNow('2026-12-21 13:20:00');
+        $this->entregar($this->juan, novedades: true)->assertUnprocessable()->assertJsonValidationErrors('texto');
+        $this->entregar($this->juan, novedades: true, texto: 'Foco de la bodega fundido.', conFoto: true)->assertCreated();
+
+        $relevo->refresh();
+        $this->assertSame('esperando_aceptacion', $relevo->estado);
+        $this->assertTrue($relevo->reporte_con_novedades);
+        Storage::disk('local')->assertExists($relevo->reporte_foto_path);
+        $this->assertTrue(Turno::where('vigilador_id', $this->juan->id)->sole()->abierto(), 'Juan sigue a cargo hasta que Pedro acepte.');
+
+        // Aceptar lejos del punto no cuenta.
+        Carbon::setTestNow('2026-12-21 13:30:00');
+        $this->aceptar($this->pedro, metros: 300)->assertUnprocessable()->assertJsonValidationErrors('distancia');
+        $this->aceptar($this->pedro)->assertCreated();
+
+        $relevo->refresh();
+        $this->assertSame('hecho', $relevo->estado);
+        $this->assertTrue($relevo->confirmado_por_saliente);
+        $this->assertNotNull($relevo->aceptado_en);
+        $this->assertSame(12, $relevo->diferencia_min, 'El retraso se mide desde la llegada, no desde la aceptación.');
+        $this->assertSame('2026-12-21 13:30:00', $relevo->realizado_en->utc()->format('Y-m-d H:i:s'));
+
+        $turnoJuan = Turno::where('vigilador_id', $this->juan->id)->sole();
+        $this->assertFalse($turnoJuan->abierto());
+        $this->assertSame('relevo', $turnoJuan->motivo_fin);
+        $this->assertTrue(Turno::where('vigilador_id', $this->pedro->id)->sole()->abierto());
+        $this->assertFalse($this->contratoJuan->fresh()->is_working);
+        $this->assertTrue($this->contratoPedro->fresh()->is_working);
+        $this->assertTrue(Notification::where('user_id', $this->juan->id)->where('message', 'like', 'Pedro López recibió el turno%')->exists());
+
+        // La foto del reporte: la ven los dos guardias y el admin, nadie más.
+        $this->actingAs($this->pedro)->get(route('relevos.foto', $relevo))->assertOk();
+        $this->actingAs($this->admin)->get(route('relevos.foto', $relevo))->assertOk();
+        $this->actingAs(User::factory()->vigiladorConExpediente()->create())->get(route('relevos.foto', $relevo))->assertForbidden();
+    }
+
+    public function test_entregar_lejos_del_punto_o_sin_relevo_no_cuenta(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        $this->entregar($this->juan)->assertUnprocessable()->assertJsonValidationErrors('turno');
+
+        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
+        $this->entregar($this->juan, metros: 300)->assertUnprocessable()->assertJsonValidationErrors('distancia');
+        $this->assertSame('esperando_reporte', Relevo::sole()->estado);
+    }
+
+    public function test_si_no_acepta_decide_el_admin_y_puede_pedir_otro_reporte(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
+        $this->entregar($this->juan)->assertCreated();
+
+        $this->actingAs($this->pedro)->post(route('mi-turno.rechazar'), [])->assertSessionHasErrors('motivo');
+        $this->actingAs($this->pedro)->post(route('mi-turno.rechazar'), ['motivo' => 'La bodega está abierta.'])->assertRedirect(route('mi-turno'));
+
+        $relevo = Relevo::sole();
+        $this->assertSame('rechazado', $relevo->estado);
+        $this->assertTrue(Turno::where('vigilador_id', $this->juan->id)->sole()->abierto(), 'Juan sigue a cargo.');
+        $this->assertTrue(Notification::where('user_id', $this->admin->id)->where('message', 'like', '%no aceptó la entrega%')->exists());
+        $this->assertTrue(Notification::where('user_id', $this->zona->user_id)->where('message', 'like', '%no aceptó la entrega%')->exists());
+
+        // Un guardia no decide por el admin.
+        $this->actingAs($this->pedro)->post(route('admin.relevos.autorizar', $relevo), ['nota' => 'yo'])->assertRedirect();
+        $this->assertSame('rechazado', $relevo->fresh()->estado);
+
+        // El admin pide otro reporte; Juan corrige y Pedro acepta.
+        $this->actingAs($this->admin)->post(route('admin.relevos.pedir-reporte', $relevo), ['nota' => 'Anota la bodega abierta.'])->assertRedirect();
+        $this->assertSame('esperando_reporte', $relevo->fresh()->estado);
+        $this->entregar($this->juan, novedades: true, texto: 'Bodega abierta, ya cerrada con candado.')->assertCreated();
+        $this->aceptar($this->pedro)->assertCreated();
+        $this->assertSame('hecho', $relevo->fresh()->estado);
+        $this->assertNull($relevo->fresh()->autorizado_por_id);
+    }
+
+    public function test_el_admin_autoriza_una_entrega_rechazada(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
+        $this->entregar($this->juan)->assertCreated();
+        $this->actingAs($this->pedro)->postJson(route('mi-turno.rechazar'), ['motivo' => 'No coincide.'])->assertCreated();
+        $relevo = Relevo::sole();
+
+        $this->actingAs($this->admin)->post(route('admin.relevos.autorizar', $relevo), [])->assertSessionHasErrors('nota');
+        $this->actingAs($this->admin)->post(route('admin.relevos.autorizar', $relevo), ['nota' => 'Lo revisé por teléfono.'])->assertRedirect();
+
+        $relevo->refresh();
+        $this->assertSame('hecho', $relevo->estado);
+        $this->assertSame($this->admin->id, $relevo->autorizado_por_id);
+        $this->assertTrue(Turno::where('vigilador_id', $this->pedro->id)->sole()->abierto());
+    }
+
+    public function test_sin_reporte_no_hay_cambio_automatico_avisa_y_se_recibe_con_autorizacion(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        Carbon::setTestNow('2026-12-21 12:50:00'); // Pedro llega 10 min antes
+        $this->llegada($this->pedro, $this->contratoPedro)->assertCreated();
+
+        $sinReporte = fn () => $this->actingAs($this->pedro)->postJson(route('mi-turno.sin-reporte'), $this->ubicacion() + ['con_novedades' => 0]);
+
+        Carbon::setTestNow('2026-12-21 13:00:00');
+        $sinReporte()->assertUnprocessable()->assertJsonValidationErrors('turno');
+        $this->artisan('turnos:revisar')->assertSuccessful();
+        $this->assertSame(0, Notification::where('message', 'like', '%no ha entregado su reporte%')->count());
+
+        Carbon::setTestNow('2026-12-21 13:30:00');
+        $this->artisan('turnos:revisar');
+        $this->artisan('turnos:revisar');
+        $this->assertSame(1, Notification::where('user_id', $this->admin->id)->where('message', 'like', '%no ha entregado su reporte%')->count());
+        $this->assertSame('esperando_reporte', Relevo::sole()->estado, 'No hay cambio automático.');
+        $this->assertTrue(Turno::where('vigilador_id', $this->juan->id)->sole()->abierto());
+
+        $sinReporte()->assertCreated();
+        $relevo = Relevo::sole();
+        $this->assertSame('pide_autorizacion', $relevo->estado);
+        $this->assertSame($this->pedro->id, $relevo->reporte_por_id);
+        $this->assertTrue(Turno::where('vigilador_id', $this->juan->id)->sole()->abierto(), 'Juan sigue a cargo hasta que el admin autorice.');
+
+        $this->actingAs($this->admin)->post(route('admin.relevos.autorizar', $relevo), ['nota' => 'Juan se quedó sin batería.'])->assertRedirect();
+        $relevo->refresh();
+        $this->assertSame('hecho', $relevo->estado);
+        $this->assertFalse($relevo->confirmado_por_saliente);
+        $this->assertSame(-10, $relevo->diferencia_min);
+    }
+
+    public function test_relevo_atrasado_avisa_a_los_15_minutos_y_a_las_2_horas_una_sola_vez(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+
+        Carbon::setTestNow('2026-12-21 13:10:00');
+        $this->artisan('turnos:revisar');
+        $this->assertSame(0, Notification::where('message', 'like', '%no ha llegado%')->count());
+
+        Carbon::setTestNow('2026-12-21 13:16:00');
+        $this->artisan('turnos:revisar');
+        $this->artisan('turnos:revisar');
+        $avisosAdmin = fn () => Notification::where('user_id', $this->admin->id)->where('message', 'like', '%no ha llegado%')->count();
+        $this->assertSame(1, $avisosAdmin());
+        $this->assertTrue(Notification::where('user_id', $this->zona->user_id)->where('message', 'like', '%no ha llegado%')->exists());
+
+        Carbon::setTestNow('2026-12-21 15:01:00');
+        $this->artisan('turnos:revisar');
+        $this->artisan('turnos:revisar');
+        $this->assertSame(2, $avisosAdmin());
+
+        // Sin cierre automático: Juan sigue en la zona.
+        $this->assertTrue(Turno::sole()->abierto());
+    }
+
+    public function test_el_balance_del_mes_es_justo_para_el_puntual_y_el_que_llega_tarde(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        Carbon::setTestNow('2026-12-21 13:40:00'); // Pedro, 40 min tarde
+        $this->relevoCompleto($this->juan, $this->pedro, $this->contratoPedro);
+
+        Carbon::setTestNow('2026-12-22 12:55:00'); // Juan, 5 min antes
+        $this->relevoCompleto($this->pedro, $this->juan, $this->contratoJuan);
+
+        $balance = app(ControlDeTurnos::class)->balanceDelMes(CarbonImmutable::parse('2026-12-15'))->keyBy(fn ($f) => $f['guardia']->id);
+
+        // Juan se quedó 40 min de más esperando a Pedro y luego llegó 5 min
+        // antes a relevarlo: 45 min a su favor. Pedro, lo contrario.
+        $this->assertSame(45, $balance[$this->juan->id]['balance']);
+        $this->assertSame(0, $balance[$this->juan->id]['minutos_tarde']);
+        $this->assertSame(-45, $balance[$this->pedro->id]['balance']);
+        $this->assertSame(40, $balance[$this->pedro->id]['minutos_tarde']);
+    }
+
+    public function test_un_relevo_mas_de_2_horas_antes_queda_fuera_de_horario_y_no_cuenta_salvo_que_el_admin_lo_valide(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        Carbon::setTestNow('2026-12-20 17:44:00'); // prueba a las 11:44; el relevo tocaba mañana a las 07:00
+        $this->relevoCompleto($this->juan, $this->pedro, $this->contratoPedro);
+
+        $relevo = Relevo::sole();
+        $this->assertTrue($relevo->fuera_de_horario);
+        $this->assertFalse($relevo->cuenta_en_balance);
+        $this->assertTrue(app(ControlDeTurnos::class)->balanceDelMes(CarbonImmutable::parse('2026-12-15'))->isEmpty());
+
+        $this->actingAs($this->admin)->post(route('admin.relevos.balance', $relevo), ['cuenta' => 1])->assertRedirect();
+        $this->assertTrue($relevo->fresh()->cuenta_en_balance);
+        $this->assertCount(2, app(ControlDeTurnos::class)->balanceDelMes(CarbonImmutable::parse('2026-12-15')));
+
+        $this->actingAs($this->admin)->get(route('admin.relevos', ['mes' => '2026-12']))->assertOk()->assertSee('Fuera de horario');
+    }
+
+    public function test_el_admin_ve_turnos_ahora_decide_y_ve_la_pagina_de_relevos(): void
+    {
+        $this->llegada($this->juan, $this->contratoJuan)->assertCreated();
+        Carbon::setTestNow('2026-12-21 13:30:00');
+
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))
+            ->assertOk()->assertSee('Turnos ahora')->assertSee('Relevo atrasado 30 min')->assertSee('Juan Pérez');
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()->assertSee('Turnos ahora');
+
+        $this->llegada($this->pedro, $this->contratoPedro);
+        $this->entregar($this->juan);
+        $this->actingAs($this->pedro)->postJson(route('mi-turno.rechazar'), ['motivo' => 'Falta una llave.']);
+        $this->actingAs($this->admin)->get(route('admin.turnos.ahora'))->assertOk()
+            ->assertSee('Predio Norte')->assertSee('Entrega rechazada')->assertSee('Falta una llave.')
+            ->assertSee('Autorizar la entrega')->assertSee('Pedir otro reporte');
+
+        $this->actingAs($this->admin)->post(route('admin.relevos.autorizar', Relevo::sole()), ['nota' => 'Revisado.']);
+        $this->actingAs($this->admin)->get(route('admin.relevos', ['mes' => '2026-12']))
+            ->assertOk()->assertSee('30 min tarde')->assertSee('a su favor')->assertSee('en contra')->assertSee('Autorizó');
+
+        $this->actingAs($this->juan)->get(route('admin.relevos'))->assertRedirect();
+    }
+
+    public function test_mi_turno_muestra_el_paso_que_corresponde(): void
+    {
+        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('Marcar entrada');
+
+        $this->llegada($this->juan, $this->contratoJuan);
+        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('En la zona')->assertDontSee('Marcar entrada');
+        $this->actingAs($this->pedro)->get(route('mi-turno'))->assertOk()->assertSee('Llegué para el relevo');
+
+        $this->llegada($this->pedro, $this->contratoPedro);
+        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('Llena tu reporte de entrega')->assertSee('Entregar turno');
+        $this->actingAs($this->pedro)->get(route('mi-turno'))->assertOk()->assertSee('Espera el reporte de entrega');
+
+        $this->entregar($this->juan, novedades: true, texto: 'Foco fundido en la bodega.');
+        $this->actingAs($this->pedro)->get(route('mi-turno'))->assertOk()
+            ->assertSee('con novedades')->assertSee('Foco fundido en la bodega.')->assertSee('Acepto la entrega')->assertSee('No acepto la entrega');
+        $this->actingAs($this->juan)->get(route('mi-turno'))->assertOk()->assertSee('Espera a que Pedro López lo acepte', false);
     }
 }

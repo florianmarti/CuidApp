@@ -62,10 +62,10 @@ class Turno extends Model
         return $this->hasMany(Relevo::class, 'turno_saliente_id');
     }
 
-    /** El relevo en curso: el entrante ya marcó su llegada y falta la entrega. */
-    public function relevoEsperando(): HasOne
+    /** El relevo en curso: el que entra ya llegó y el turno todavía no pasa. */
+    public function relevoEnCurso(): HasOne
     {
-        return $this->hasOne(Relevo::class, 'turno_saliente_id')->where('estado', 'esperando');
+        return $this->hasOne(Relevo::class, 'turno_saliente_id')->whereIn('estado', Relevo::EN_CURSO);
     }
 
     /** Minutos de retraso del relevo respecto a la hora programada (0 si aún no toca). */

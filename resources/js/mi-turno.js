@@ -73,7 +73,18 @@ if (datos) {
             boton.disabled = true;
             boton.textContent = 'Enviando…';
             try {
-                const formData = new FormData();
+                // Si el botón está dentro de un reporte de entrega, se mandan
+                // también sus campos (novedades, texto y foto).
+                const form = boton.closest('form[data-turno-form]');
+                const formData = form ? new FormData(form) : new FormData();
+                if (form) {
+                    if (formData.get('con_novedades') === '1' && !String(formData.get('texto') || '').trim()) {
+                        throw new Error('Escribe cuáles son las novedades.');
+                    }
+                    const foto = formData.get('foto');
+                    formData.delete('foto');
+                    if (foto && foto.size) formData.append('foto', await comprimir(foto));
+                }
                 formData.append('latitud', posicion.lat);
                 formData.append('longitud', posicion.lng);
                 formData.append('precision', posicion.precision);
@@ -91,8 +102,8 @@ if (datos) {
                 }
                 const errores = cuerpo.errors ? Object.values(cuerpo.errors).flat() : [];
                 mostrar(mensaje, errores[0] || cuerpo.message || 'No se pudo enviar. Intenta otra vez.', 'error');
-            } catch {
-                mostrar(mensaje, 'Sin conexión. Intenta otra vez cuando tengas señal.', 'error');
+            } catch (error) {
+                mostrar(mensaje, error?.message?.startsWith('Escribe') ? error.message : 'Sin conexión. Intenta otra vez cuando tengas señal.', 'error');
             }
             boton.dataset.enviando = '0';
             boton.textContent = boton.dataset.texto;

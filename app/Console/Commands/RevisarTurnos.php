@@ -7,19 +7,20 @@ use Illuminate\Console\Command;
 
 /**
  * Corre cada minuto (cron del hosting):
- * - completa los relevos que el saliente no confirmó a tiempo, y
+ * - avisa cuando el relevo llegó y no hay reporte de entrega (15 min), y
  * - avisa al admin y al dueño cuando el relevo no llega (15 min y 2 h).
+ * No cambia turnos por su cuenta: el turno pasa con la aceptación o el admin.
  */
 class RevisarTurnos extends Command
 {
     protected $signature = 'turnos:revisar';
 
-    protected $description = 'Completa relevos sin confirmar y avisa cuando un relevo no llega';
+    protected $description = 'Avisa de relevos sin reporte y de relevos que no llegan';
 
     public function handle(ControlDeTurnos $turnos): int
     {
         $r = $turnos->revisar();
-        $this->info("Relevos sin confirmar completados: {$r['relevos_sin_confirmar']}. Avisos de retraso: {$r['avisos']}.");
+        $this->info("Avisos de relevo sin reporte: {$r['sin_reporte']}. Avisos de retraso: {$r['avisos']}.");
 
         return self::SUCCESS;
     }

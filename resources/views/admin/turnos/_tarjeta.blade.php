@@ -18,7 +18,7 @@
         if (!caja || caja.dataset.activo) return;
         caja.dataset.activo = '1';
         setInterval(async () => {
-            if (caja.querySelector('details[open]') || caja.contains(document.activeElement)) return;
+            if (caja.querySelector('details[open]') || caja.contains(document.activeElement) || [...caja.querySelectorAll('input')].some((i) => i.value)) return;
             try {
                 const r = await fetch(caja.dataset.url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
                 if (r.ok) caja.innerHTML = await r.text();

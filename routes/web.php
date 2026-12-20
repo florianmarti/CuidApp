@@ -90,6 +90,13 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
         ->middleware('throttle:rondines')->name('mi-turno.llegada');
     Route::post('/mi-turno/entregar', [TurnoController::class, 'entregar'])
         ->middleware('throttle:rondines')->name('mi-turno.entregar');
+    Route::post('/mi-turno/aceptar', [TurnoController::class, 'aceptar'])
+        ->middleware('throttle:rondines')->name('mi-turno.aceptar');
+    Route::post('/mi-turno/rechazar', [TurnoController::class, 'rechazar'])
+        ->middleware('throttle:rondines')->name('mi-turno.rechazar');
+    Route::post('/mi-turno/sin-reporte', [TurnoController::class, 'sinReporte'])
+        ->middleware('throttle:rondines')->name('mi-turno.sin-reporte');
+    Route::get('/relevos/{relevo}/foto', [TurnoController::class, 'foto'])->name('relevos.foto');
 });
 
 // Rutas para administradores (requiere rol 'admin')
@@ -128,6 +135,9 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
     Route::get('/admin/turnos/ahora', [TurnosController::class, 'ahora'])->name('admin.turnos.ahora');
     Route::get('/admin/relevos', [TurnosController::class, 'relevos'])->name('admin.relevos');
     Route::post('/admin/turnos/{turno}/cerrar', [TurnosController::class, 'cerrar'])->name('admin.turnos.cerrar');
+    Route::post('/admin/relevos/{relevo}/autorizar', [TurnosController::class, 'autorizar'])->name('admin.relevos.autorizar');
+    Route::post('/admin/relevos/{relevo}/pedir-reporte', [TurnosController::class, 'pedirReporte'])->name('admin.relevos.pedir-reporte');
+    Route::post('/admin/relevos/{relevo}/balance', [TurnosController::class, 'balance'])->name('admin.relevos.balance');
     Route::patch('/admin/predios/{zona}/hora-relevo', [TurnosController::class, 'horaRelevo'])->name('admin.predios.hora-relevo');
 
     Route::get('/admin/reportes', [ReporteController::class, 'index'])->name('admin.reportes.index');
