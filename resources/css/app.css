@@ -1,3 +1,23 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------- Pie común (mismo bloque en app.css) ---------- */
+.cu-pie { text-align: center; font-size: 15px; line-height: 1.6; color: #9AA3B5; }
+.cu-pie p { margin: 0; }
+.cu-pie a { color: inherit; text-decoration: none; }
+.cu-pie a:hover, .cu-pie a:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.cu-pie .cu-pie-marca { color: #FF6A55; font-weight: 600; }
+.cu-pie .cu-pie-oferta { color: #6FA8FF; }
+.cu-pie-enlaces { margin-top: 6px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+@media (max-width: 640px) { .cu-pie-sep { display: none; } .cu-pie-autor { display: block; } }
+
+/* ---------- Páginas legales ---------- */
+.cu-legal { color: #D6DBE6; font-size: 16px; line-height: 1.65; }
+.cu-legal h1 { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; text-transform: uppercase; font-size: 32px; line-height: 1.05; color: #fff; }
+.cu-legal h2 { margin-top: 26px; font-size: 18px; font-weight: 600; color: #fff; }
+.cu-legal p, .cu-legal ul { margin-top: 10px; }
+.cu-legal ul { list-style: disc; padding-left: 22px; }
+.cu-legal li + li { margin-top: 4px; }
+.cu-legal a { color: #6FA8FF; text-decoration: underline; text-underline-offset: 3px; }
+.cu-legal-fecha { font-size: 14px; color: #9AA3B5; }

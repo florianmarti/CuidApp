@@ -58,9 +58,9 @@ class LandingTest extends TestCase
             ->assertDontSee('href="'.route('register').'"', false);
     }
 
-    public function test_el_pie_dice_hecho_por_mostrodev_con_enlace(): void
+    public function test_el_pie_dice_desarrollado_por_mostrodev_con_enlace(): void
     {
-        $this->get('/')->assertSee('Hecho por')->assertSee('href="https://www.mostrodev.com"', false);
+        $this->get('/')->assertSee('Producto desarrollado por')->assertSee('href="https://www.mostrodev.com/?utm_source=cuidapp', false);
     }
 
     public function test_sin_foto_subida_la_franja_no_pide_una_imagen(): void

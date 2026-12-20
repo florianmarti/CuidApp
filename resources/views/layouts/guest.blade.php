@@ -29,6 +29,8 @@
             <p class="mt-6 max-w-md text-center text-xs text-gray-500">
                 CuidApp no es un servicio de emergencias. Si estás en peligro, llama al 911.
             </p>
+
+            @include('partials.pie', ['clase' => 'mt-8 w-full max-w-3xl border-t border-gray-800 pt-6'])
         </div>
     </body>
 </html>

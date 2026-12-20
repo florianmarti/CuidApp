@@ -22,6 +22,17 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+// Aviso de privacidad y términos: solo existen con los datos legales en el .env.
+Route::get('/aviso-de-privacidad', function () {
+    abort_unless(\App\Support\Legal::listo(), 404);
+    return view('legal.privacidad', ['legal' => config('cuidapp.legal')]);
+})->name('legal.privacidad');
+
+Route::get('/terminos', function () {
+    abort_unless(\App\Support\Legal::listo(), 404);
+    return view('legal.terminos', ['legal' => config('cuidapp.legal')]);
+})->name('legal.terminos');
+
 // Solicitud de demo desde la portada: 5 por minuto por IP contra spam.
 Route::post('/solicitar-demo', [SolicitudDemoController::class, 'store'])
     ->middleware('throttle:5,1')->name('demo.store');
