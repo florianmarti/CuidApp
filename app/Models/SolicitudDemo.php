@@ -23,6 +23,11 @@ class SolicitudDemo extends Model
 
     public const GUARDIAS = ['1-5', '6-20', '21-50', 'más de 50'];
 
+    public function cliente()
+    {
+        return $this->hasOne(Cliente::class);
+    }
+
     public function perfilTexto(): string
     {
         return self::PERFILES[$this->perfil] ?? $this->perfil;
