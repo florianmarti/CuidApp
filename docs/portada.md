@@ -65,6 +65,8 @@ nueva: `php artisan migrate --force`.
 
 El pie es el mismo de los otros productos de Mostrodev: "© año CuidApp. Todos los derechos reservados. | Producto desarrollado por Mostrodev · ¿Necesitas un sistema así? →" y debajo "Aviso de Privacidad · Términos y Condiciones · Soporte". Está en `resources/views/partials/pie.blade.php` y se usa en la portada y en las pantallas de acceso.
 
+- "Mostrodev" lleva a https://www.mostrodev.com/?utm_source=cuidapp&utm_medium=footer, para que la analítica de mostrodev.com muestre que el visitante vino de CuidApp.
+- "¿Necesitas un sistema así?" abre WhatsApp con el mensaje "Hola, vengo de CuidApp y quiero un sistema así para mi negocio", así cada contacto dice su origen.
 - Soporte abre WhatsApp con `CUIDAPP_WHATSAPP_VENTAS`.
 - El aviso de privacidad (`/aviso-de-privacidad`) y los términos (`/terminos`) solo existen cuando el `.env` tiene `CUIDAPP_LEGAL_RESPONSABLE`, `CUIDAPP_LEGAL_DOMICILIO` y `CUIDAPP_LEGAL_CORREO`. Sin esos tres datos dan 404 y el pie no los enlaza, para no publicar datos legales inventados.
 - El texto describe solo lo que la app hace de verdad (qué datos guarda, cuándo toma la ubicación, quién ve los reportes). Es un borrador: conviene que lo revise un abogado antes de vender a empresas.

@@ -24,8 +24,8 @@ class PieYLegalTest extends TestCase
             ->assertOk()
             ->assertSee('CuidApp. Todos los derechos reservados.')
             ->assertSee('Producto desarrollado por')
-            ->assertSee('https://www.mostrodev.com', false)
-            ->assertSee('https://www.mostrodev.com/?ref=cuidapp', false)
+            ->assertSee('https://www.mostrodev.com/?utm_source=cuidapp&amp;utm_medium=footer', false)
+            ->assertSee('https://wa.me/525578501972?text=Hola%2C%20vengo%20de%20CuidApp%20y%20quiero%20un%20sistema%20as%C3%AD%20para%20mi%20negocio', false)
             ->assertSee('¿Necesitas un sistema así?')
             ->assertSee('Soporte');
     }

@@ -5,6 +5,12 @@
 --}}
 @php
     $whatsapp = config('cuidapp.whatsapp_ventas');
+    // Los dos enlaces de Mostrodev dicen de dónde viene el visitante:
+    // la web lo ve por las UTM y el WhatsApp llega con el mensaje escrito.
+    $mostrodev = 'https://www.mostrodev.com/?utm_source=cuidapp&utm_medium=footer';
+    $sistemaAsi = $whatsapp
+        ? 'https://wa.me/'.$whatsapp.'?text='.rawurlencode('Hola, vengo de CuidApp y quiero un sistema así para mi negocio')
+        : $mostrodev;
     $legalListo = \App\Support\Legal::listo();
     $enlaces = array_filter([
         $legalListo ? ['Aviso de Privacidad', route('legal.privacidad'), false] : null,
@@ -17,8 +23,8 @@
         © {{ now()->year }} CuidApp. Todos los derechos reservados.
         <span class="cu-pie-sep" aria-hidden="true">|</span>
         <span class="cu-pie-autor">Producto desarrollado por
-            <a href="https://www.mostrodev.com" class="cu-pie-marca" target="_blank" rel="noopener">Mostrodev</a>
-            · <a href="https://www.mostrodev.com/?ref=cuidapp" class="cu-pie-oferta" target="_blank" rel="noopener">¿Necesitas un sistema así? →</a>
+            <a href="{{ $mostrodev }}" class="cu-pie-marca" target="_blank" rel="noopener">Mostrodev</a>
+            · <a href="{{ $sistemaAsi }}" class="cu-pie-oferta" target="_blank" rel="noopener">¿Necesitas un sistema así? →</a>
         </span>
     </p>
     @if ($enlaces)
