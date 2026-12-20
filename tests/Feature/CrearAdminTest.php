@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Console\Commands\CrearAdmin;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -47,6 +48,7 @@ class CrearAdminTest extends TestCase
     {
         $this->artisan('cuidapp:crear-admin', ['email' => 'a@ejemplo.com'])
             ->expectsQuestion('Contraseña (mínimo 12 caracteres, no se ve al escribir)', 'corta')
+            ->expectsQuestion('Escríbela otra vez', 'corta')
             ->assertFailed();
 
         $this->artisan('cuidapp:crear-admin', ['email' => 'a@ejemplo.com'])
@@ -55,5 +57,40 @@ class CrearAdminTest extends TestCase
             ->assertFailed();
 
         $this->assertDatabaseMissing('users', ['email' => 'a@ejemplo.com']);
+    }
+
+    public function test_a_un_admin_existente_solo_le_cambia_la_contrasena(): void
+    {
+        $admin = User::factory()->create(['email' => 'jefe@ejemplo.com']);
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->artisan('cuidapp:crear-admin', ['email' => 'jefe@ejemplo.com'])
+            ->expectsConfirmation('jefe@ejemplo.com ya es administrador. ¿Le cambio la contraseña?', 'yes')
+            ->expectsQuestion('Contraseña (mínimo 12 caracteres, no se ve al escribir)', 'clave-nueva-789012')
+            ->expectsQuestion('Escríbela otra vez', 'clave-nueva-789012')
+            ->assertSuccessful();
+
+        $this->assertTrue(Hash::check('clave-nueva-789012', $admin->fresh()->password));
+    }
+
+    public function test_lee_la_contrasena_de_la_entrada_sin_mostrarla(): void
+    {
+        $archivo = tempnam(sys_get_temp_dir(), 'clave');
+        file_put_contents($archivo, "clave-por-tuberia-123\n");
+        CrearAdmin::$entrada = $archivo;
+
+        try {
+            $this->artisan('cuidapp:crear-admin', ['email' => 'nuevo@ejemplo.com', '--clave-stdin' => true])
+                ->doesntExpectOutputToContain('clave-por-tuberia-123')
+                ->assertSuccessful();
+            $this->assertTrue(Hash::check('clave-por-tuberia-123', User::where('email', 'nuevo@ejemplo.com')->value('password')));
+
+            // Una cuenta existente solo se cambia con --si.
+            $this->artisan('cuidapp:crear-admin', ['email' => 'nuevo@ejemplo.com', '--clave-stdin' => true])->assertFailed();
+            $this->artisan('cuidapp:crear-admin', ['email' => 'nuevo@ejemplo.com', '--clave-stdin' => true, '--si' => true])->assertSuccessful();
+        } finally {
+            CrearAdmin::$entrada = 'php://stdin';
+            @unlink($archivo);
+        }
     }
 }

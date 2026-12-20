@@ -221,7 +221,16 @@ cd ~/apps/cuidapp
 php artisan cuidapp:crear-admin tu@correo.com --nombre="Tu nombre"
 ```
 Pide la contraseña dos veces sin mostrarla (mínimo 12 caracteres). Si el
-correo ya tiene cuenta, pregunta antes de convertirla en admin. El admin ve
+correo ya tiene cuenta, pregunta antes de convertirla en admin o de cambiarle
+la contraseña.
+
+En el SSH de Hostinger PHP no puede ocultar lo que escribes (no tiene `stty`).
+Ahí el comando no te pide la contraseña y te muestra esta línea para pegar,
+donde bash la oculta con `read -s` y no queda en el historial:
+```bash
+read -rsp "Contraseña: " C1; echo; read -rsp "Otra vez: " C2; echo; [ "$C1" = "$C2" ] && printf '%s\n' "$C1" | php artisan cuidapp:crear-admin tu@correo.com --clave-stdin --si || echo "No coinciden"; unset C1 C2
+```
+La misma línea sirve para cambiar la contraseña de un admin que ya existe. El admin ve
 todo: verificar documentos, contratos, vigiladores, puntos de control y
 reportes.
 
