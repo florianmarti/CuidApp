@@ -33,11 +33,39 @@ class LandingTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('vea cada rondín', false)
+            ->assertSee('El rondín que tu cliente sí puede ver.')
             ->assertSee('Cómo funciona')
-            ->assertSee('Preguntas frecuentes')
+            ->assertSee('Lo que nos preguntan.')
             ->assertSee('Solicitar demo')
             ->assertSee(route('demo.store'), false);
+    }
+
+    public function test_la_portada_invita_a_registrarse_como_cliente(): void
+    {
+        $this->get('/')
+            ->assertSee('Regístrate como cliente.')
+            ->assertSee('Confirma tu correo')
+            ->assertSee('href="'.route('register').'"', false)
+            ->assertSee('href="'.route('login').'"', false);
+    }
+
+    public function test_con_sesion_iniciada_la_portada_lleva_al_panel_y_no_al_registro(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Mi panel')
+            ->assertDontSee('href="'.route('register').'"', false);
+    }
+
+    public function test_el_pie_dice_hecho_por_mostrodev_con_enlace(): void
+    {
+        $this->get('/')->assertSee('Hecho por')->assertSee('href="https://www.mostrodev.com"', false);
+    }
+
+    public function test_sin_foto_subida_la_franja_no_pide_una_imagen(): void
+    {
+        $this->get('/')->assertDontSee('portada-guardia.jpg');
     }
 
     public function test_la_portada_conserva_el_aviso_del_911(): void
@@ -47,7 +75,7 @@ class LandingTest extends TestCase
 
     public function test_los_numeros_de_la_maqueta_estan_marcados_como_ejemplo(): void
     {
-        $this->get('/')->assertSee('Datos de demostración')->assertSee('Ejemplo animado');
+        $this->get('/')->assertSee('Datos de demostración')->assertSee('Ejemplo');
     }
 
     public function test_el_boton_de_whatsapp_usa_el_numero_configurado(): void

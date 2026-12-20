@@ -1,6 +1,26 @@
 # Portada pública (landing)
 
-20 dic 2026. Reemplaza la portada sencilla del PR 5.
+20 dic 2026. Reemplaza la portada sencilla del PR 5. Rediseñada el mismo día (PR siguiente al 10)
+porque Florian la vio "simple, con cara de IA". Diseño aprobado por él en el lienzo de Claude
+"CuidApp · Portada"; Figma no se pudo usar por el límite de su plan gratis.
+
+## Identidad (sale del logo)
+- Fondo negro #070B14, rojo de botones #D71200 (el rojo del ojo, #F61500, solo en acentos), azul #004AAD,
+  crema #F2EDDB para la sección del reporte, que se ve como una hoja impresa.
+- Títulos Barlow Condensed en mayúsculas, texto Barlow, datos (horas, coordenadas) IBM Plex Mono. Google Fonts.
+- Se evitó el look de plantilla: nada de rótulos en mayúsculas con letra de máquina, numeración 01/02/03,
+  palabra de otro color en el título, tarjetas iguales en rejilla ni degradados morados.
+- La portada carga solo `landing.css` y `landing.js` (no `app.css` ni Alpine).
+
+## Registro de clientes
+- Sección "Regístrate como cliente" para dueños de predios, con los pasos reales: crear cuenta, confirmar
+  el correo, dar de alta el predio y pedir vigilancia, seguir cada turno. Botón a /register.
+- "Regístrate" junto a "Entrar" en el encabezado y una línea bajo los botones del inicio.
+- Ojo: con MAIL_MAILER=log el correo de confirmación no llega. Hace falta correo real antes de promover el registro.
+
+## Foto real
+- La franja "Antes: sí pasé / Ahora: foto, hora y lugar" usa `public/images/portada-guardia.jpg` si existe
+  (foto real de un guardia en rondín, sin fotos de banco). Si no existe, muestra una textura oscura.
 
 ## Público y acción principal
 - Público principal: empresas de seguridad. Secundario: dueños o administradores de predios.
@@ -9,17 +29,17 @@
   los admins en la campanita. El admin las ve en `/admin/solicitudes` con botón de WhatsApp.
 - Alternativa: botón de WhatsApp de ventas. Número en `CUIDAPP_WHATSAPP_VENTAS` (solo dígitos, con 52);
   por defecto el de Mostrodev. Vacío = sin botón.
-- "Crear cuenta" no se ofrece en la portada: el registro actual es para vecinos y vigiladores, no para
-  empresas, y mandar ahí a una empresa la confundiría.
 
-## Estructura (tomada de cómo lo hacen las plataformas de rondines, sin copiar textos ni diseños)
-1. Hero: la promesa en una frase + Solicitar demo + WhatsApp + mapa con un rondín animado.
-2. El problema: bitácora de papel, fotos sueltas, "confía en nosotros".
-3. Cómo funciona en 3 pasos.
-4. La evidencia: foto estampada y tarjeta del reporte semanal (maqueta, marcada como ejemplo).
-5. Beneficios para la empresa y para el dueño del predio.
-6. Preguntas frecuentes (incluye 911 y precio "en la demo").
-7. Formulario de demo + WhatsApp. Aviso del 911.
+## Estructura
+1. Hero: la promesa en una frase, Solicitar demo, WhatsApp, línea para clientes y una consola con un rondín animado.
+2. Franja de foto con el contraste "antes / ahora".
+3. El problema: bitácora de papel contra un registro de CuidApp (marcado como ejemplo).
+4. Cómo funciona en 3 pasos (panel, celular del guardia, WhatsApp del cliente).
+5. El reporte como hoja impresa, con contadores y barras (Datos de demostración).
+6. Beneficios para la empresa y para el dueño del predio.
+7. Registro de clientes.
+8. Preguntas frecuentes.
+9. Formulario de demo en una franja roja, aviso del 911 y pie "Hecho por Mostrodev" con enlace a www.mostrodev.com.
 En celular hay un botón fijo "Solicitar demo" que se esconde al llegar al formulario.
 
 ## Reglas
@@ -29,9 +49,8 @@ En celular hay un botón fijo "Solicitar demo" que se esconde al llegar al formu
 - El aviso del 911 se queda.
 
 ## Movimiento y rendimiento
-- `resources/css/landing.css` y `resources/js/landing.js` (sin dependencias, ~1 KB gzip). La portada no carga
-  `app.js` (Alpine, axios) porque no lo necesita.
-- Aparición al hacer scroll con IntersectionObserver; contadores; rondín animado que se pausa cuando no se ve.
+- Aparición al hacer scroll con IntersectionObserver; contadores y barras del reporte; rondín animado
+  (el guardia va de punto en punto y la bitácora marca "Revisado") que se pausa cuando no se ve.
 - Sin JS todo queda visible y quieto. Con "reducir movimiento" del sistema, también.
 
 ## Anti-spam del formulario

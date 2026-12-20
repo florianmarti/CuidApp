@@ -1,18 +1,20 @@
-// Movimiento de la portada pública. Sin dependencias, ~3 KB.
+// Movimiento de la portada pública. Sin dependencias.
 //
 // 1. Aparición al hacer scroll (.reveal → .visible).
-// 2. Contadores del reporte de ejemplo (data-contar).
-// 3. Rondín animado del hero: el guardia recorre la ruta y cada punto se marca.
+// 2. Contadores y barras del reporte de ejemplo (data-contar).
+// 3. Rondín del hero: el guardia va de punto en punto; cada punto y su fila
+//    de la bitácora pasan a "Revisado". Se pausa cuando no se ve.
 // 4. Botón fijo de celular que se esconde al llegar al formulario.
 //
-// Con "reducir movimiento" todo se muestra en su estado final, quieto.
+// Sin JS, o con "reducir movimiento", la página queda en su estado final.
 
-const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const movimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+const hayObservador = 'IntersectionObserver' in window;
 
 // ---------- 1. Aparición ----------
-const elementos = document.querySelectorAll('.reveal, [data-contadores]');
-if (sinMovimiento || !('IntersectionObserver' in window)) {
-    elementos.forEach((el) => el.classList.add('visible'));
+const aparecen = document.querySelectorAll('.reveal, [data-contadores]');
+if (movimiento.matches || !hayObservador) {
+    aparecen.forEach((el) => el.classList.add('visible'));
 } else {
     const observador = new IntersectionObserver((entradas) => {
         entradas.forEach((entrada) => {
@@ -21,83 +23,78 @@ if (sinMovimiento || !('IntersectionObserver' in window)) {
             if (entrada.target.matches('[data-contadores]')) contar(entrada.target);
             observador.unobserve(entrada.target);
         });
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-    elementos.forEach((el) => observador.observe(el));
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    aparecen.forEach((el) => observador.observe(el));
 }
 
 // ---------- 2. Contadores ----------
 function contar(contenedor) {
     contenedor.querySelectorAll('[data-contar]').forEach((el) => {
         const final = Number(el.dataset.contar);
-        const duracion = 1400;
         const inicio = performance.now();
         const paso = (ahora) => {
-            const t = Math.min((ahora - inicio) / duracion, 1);
-            const suave = 1 - Math.pow(1 - t, 3);
-            el.textContent = Math.round(final * suave).toString();
+            const t = Math.min((ahora - inicio) / 1400, 1);
+            el.textContent = String(Math.round(final * (1 - Math.pow(1 - t, 3))));
             if (t < 1) requestAnimationFrame(paso);
         };
         requestAnimationFrame(paso);
     });
 }
 
-// ---------- 3. Rondín animado ----------
-const svg = document.querySelector('[data-rondin]');
-if (svg) {
-    const ruta = svg.querySelector('[data-ruta]');
-    const hecha = svg.querySelector('[data-ruta-hecha]');
-    const guardia = svg.querySelector('[data-guardia]');
-    const puntos = [...svg.querySelectorAll('[data-punto]')];
-    const bitacora = [...document.querySelectorAll('[data-bitacora]')];
+// ---------- 3. Rondín ----------
+const mapa = document.querySelector('[data-rondin]');
+if (mapa) {
+    const ruta = mapa.querySelector('[data-ruta]');
+    const hecha = mapa.querySelector('[data-ruta-hecha]');
+    const guardia = mapa.querySelector('[data-guardia]');
+    const puntos = [...mapa.querySelectorAll('[data-punto]')];
+    const filas = [...document.querySelectorAll('[data-fila]')];
     const largo = ruta.getTotalLength();
+    // Dónde está cada punto sobre la ruta (fracción del largo total).
+    const paradas = [0, 154, 494, 648].map((m) => m / largo);
+    const VUELTA = 9000;   // ms de Acceso a Estacionamiento
+    const PAUSA = 2200;    // ms quieto al final, antes de reiniciar
 
-    const marcar = (i, si) => {
-        puntos[i]?.classList.toggle('revisado', si);
-        bitacora[i]?.classList.toggle('revisado', si);
+    const pintar = (t) => {
+        const p = ruta.getPointAtLength(t * largo);
+        guardia.setAttribute('transform', `translate(${p.x} ${p.y})`);
+        hecha.style.strokeDasharray = `${largo}`;
+        hecha.style.strokeDashoffset = `${largo * (1 - t)}`;
+        paradas.forEach((en, i) => {
+            const listo = t >= en - 0.001;
+            puntos[i].classList.toggle('revisado', listo);
+            filas[i]?.classList.toggle('revisado', listo);
+        });
     };
 
-    if (sinMovimiento) {
-        puntos.forEach((_, i) => marcar(i, true));
-        hecha.style.strokeDasharray = 'none';
+    let inicio = null;
+    let cuadroId = null;
+    let visible = false;
+
+    const cuadro = (ahora) => {
+        if (inicio === null) inicio = ahora;
+        const transcurrido = (ahora - inicio) % (VUELTA + PAUSA);
+        pintar(Math.min(transcurrido / VUELTA, 1));
+        cuadroId = requestAnimationFrame(cuadro);
+    };
+    const parar = () => { if (cuadroId) cancelAnimationFrame(cuadroId); cuadroId = null; };
+    const decidir = () => {
+        parar();
+        if (movimiento.matches) { pintar(1); return; }
+        if (visible) cuadroId = requestAnimationFrame(cuadro);
+    };
+
+    if (hayObservador) {
+        new IntersectionObserver(([e]) => { visible = e.isIntersecting; decidir(); }).observe(mapa);
     } else {
-        hecha.style.strokeDasharray = `${largo}`;
-        hecha.style.strokeDashoffset = `${largo}`;
-
-        const vuelta = 12000; // ms por recorrido completo
-        const pausa = 1500;   // ms quieto al terminar, antes de reiniciar
-        let inicio = null;
-        let activo = true;
-
-        const cuadro = (ahora) => {
-            if (!activo) return;
-            if (inicio === null) inicio = ahora;
-            const transcurrido = (ahora - inicio) % (vuelta + pausa);
-            const t = Math.min(transcurrido / vuelta, 1);
-            const p = ruta.getPointAtLength(t * largo);
-            guardia.setAttribute('transform', `translate(${p.x} ${p.y})`);
-            hecha.style.strokeDashoffset = `${largo * (1 - t)}`;
-            puntos.forEach((punto, i) => {
-                // El primer punto (el acceso) se marca al salir; los demás, al llegar.
-                const en = Number(punto.dataset.en);
-                marcar(i, t >= en + (i === 0 ? 0.02 : 0) && t > 0);
-            });
-            if (t === 0) puntos.forEach((_, i) => marcar(i, false));
-            requestAnimationFrame(cuadro);
-        };
-
-        // Solo anima cuando el mapa se ve: ahorra batería en celular.
-        new IntersectionObserver(([e]) => {
-            const antes = activo;
-            activo = e.isIntersecting;
-            if (activo && !antes) requestAnimationFrame(cuadro);
-        }).observe(svg);
-        requestAnimationFrame(cuadro);
+        pintar(1);
     }
+    movimiento.addEventListener?.('change', decidir);
 }
 
 // ---------- 4. Botón fijo de celular ----------
 const barra = document.querySelector('[data-barra-movil]');
 const demo = document.getElementById('demo');
-if (barra && demo && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => barra.classList.toggle('oculta', e.isIntersecting), { threshold: 0.1 }).observe(demo);
+if (barra && demo && hayObservador) {
+    new IntersectionObserver(([e]) => barra.classList.toggle('oculta', e.isIntersecting), { threshold: 0.05 }).observe(demo);
 }
