@@ -85,6 +85,10 @@ ubicación y hora reales. No existe forma de generar revisiones automáticas.
 
 ## Cómo desplegar esta fase
 
+Estos pasos son para un servidor propio (VPS). Para el hosting compartido de
+Hostinger, donde no hay Node ni `sudo`, sigue
+[despliegue-hostinger.md](despliegue-hostinger.md).
+
 Respaldo primero. Cada comando dice dónde se corre.
 
 1. **SERVIDOR** — respaldo de la base:
@@ -134,7 +138,7 @@ Respaldo primero. Cada comando dice dónde se corre.
    Crea usuarios con correos `@cuidapp.test` y contraseñas al azar que se
    imprimen una sola vez:
    ```bash
-   php artisan db:seed --class=DemoRondinesSeeder
+   php artisan db:seed --class=DemoRondinesSeeder --force
    ```
    El predio de demostración queda marcado y el reporte dice "Datos de
    demostración".
