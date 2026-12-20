@@ -7,6 +7,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\MiTurnoController;
 use App\Http\Controllers\ReportePublicoController;
+use App\Http\Controllers\SolicitudDemoController;
 use App\Http\Controllers\Admin\PuntoControlController;
 use App\Http\Controllers\Admin\ReporteController;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
+
+// Solicitud de demo desde la portada: 5 por minuto por IP contra spam.
+Route::post('/solicitar-demo', [SolicitudDemoController::class, 'store'])
+    ->middleware('throttle:5,1')->name('demo.store');
 
 Route::get('/about', function () {
     return view('about');
@@ -108,6 +113,9 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
     Route::post('/admin/zonas/{zona}/puntos', [PuntoControlController::class, 'store'])->name('admin.puntos.store');
     Route::patch('/admin/puntos/{punto}', [PuntoControlController::class, 'update'])->name('admin.puntos.update');
     Route::post('/admin/puntos/{punto}/activo', [PuntoControlController::class, 'toggle'])->name('admin.puntos.toggle');
+
+    Route::get('/admin/solicitudes', [SolicitudDemoController::class, 'index'])->name('admin.solicitudes.index');
+    Route::post('/admin/solicitudes/{solicitud}/atendida', [SolicitudDemoController::class, 'atender'])->name('admin.solicitudes.atender');
 
     Route::get('/admin/reportes', [ReporteController::class, 'index'])->name('admin.reportes.index');
     Route::get('/admin/reportes/pdf', [ReporteController::class, 'pdf'])->name('admin.reportes.pdf');
