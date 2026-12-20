@@ -19,7 +19,7 @@
                     <a href="{{ route('admin.dashboard') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.dashboard') ? 'bg-gray-700' : '' }}">Dashboard</a>
                     <a href="{{ route('admin.verify-documents') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.verify-documents') ? 'bg-gray-700' : '' }}">Verificar Documentos</a>
                     <a href="{{ route('admin.manage-profile-pictures') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.manage-profile-pictures') ? 'bg-gray-700' : '' }}">Fotos de Perfil</a>
-                    <a href="{{ route('admin.contratos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.contratos') ? 'bg-gray-700' : '' }}">Contratos</a>
+                    <a href="{{ route('admin.contratos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.contratos*') ? 'bg-gray-700' : '' }}">Guardias asignados</a>
                     <a href="{{ route('admin.vigiladores') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.vigiladores') ? 'bg-gray-700' : '' }}">Vigiladores</a>
                     <a href="{{ route('admin.puntos.zonas') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.puntos.*') ? 'bg-gray-700' : '' }}">Predios y puntos</a>
                     <a href="{{ route('admin.relevos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.relevos') ? 'bg-gray-700' : '' }}">Relevos</a>
