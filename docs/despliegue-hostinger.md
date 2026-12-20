@@ -214,6 +214,17 @@ Hoy solo corre `contracts:complete-expired` una vez al día (cierra los
 contratos vencidos). Se usa la ruta completa de PHP 8.3 porque el cron no
 siempre usa la misma versión que la terminal.
 
+### 12b. SERVIDOR — tu cuenta de administrador
+
+```bash
+cd ~/apps/cuidapp
+php artisan cuidapp:crear-admin tu@correo.com --nombre="Tu nombre"
+```
+Pide la contraseña dos veces sin mostrarla (mínimo 12 caracteres). Si el
+correo ya tiene cuenta, pregunta antes de convertirla en admin. El admin ve
+todo: verificar documentos, contratos, vigiladores, puntos de control y
+reportes.
+
 ### 13. SERVIDOR — datos de demostración
 
 ```bash
