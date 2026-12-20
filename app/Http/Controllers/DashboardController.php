@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Contrato;
+use App\Models\Document;
+use App\Models\Incidente;
+use App\Models\Rondin;
+use App\Models\User;
+use App\Models\Zona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,7 +31,21 @@ class DashboardController extends Controller
             $query->where('user_id', $user->id);
         })->with('zona', 'vigilador')->get() : collect();
 
+        // Resumen para el admin: lo que conviene mirar al entrar.
+        $resumen = null;
+        if ($user->role === 'admin') {
+            $semana = now()->subDays(7);
+            $resumen = [
+                'predios' => Zona::count(),
+                'guardias' => User::where('role', 'vigilador')->where('is_suspended', false)->count(),
+                'rondines' => Rondin::where('registrado_en', '>=', $semana)->count(),
+                'incidentes' => Incidente::where('registrado_en', '>=', $semana)->count(),
+                'documentos' => Document::whereNull('verified')->orWhere('verified', false)->count(),
+            ];
+        }
+
         return view('dashboard', [
+            'resumen' => $resumen,
             'user' => $user,
             'zona' => $zona,
             'notifications' => $notifications,
