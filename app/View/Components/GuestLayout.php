@@ -5,11 +5,11 @@ namespace App\View\Components;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
+/** Pantallas de acceso. $ancho permite una tarjeta más ancha (el registro). */
 class GuestLayout extends Component
 {
-    /**
-     * Get the view / contents that represents the component.
-     */
+    public function __construct(public string $ancho = 'sm:max-w-md') {}
+
     public function render(): View
     {
         return view('layouts.guest');

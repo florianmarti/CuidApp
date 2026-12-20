@@ -1,4 +1,5 @@
 <x-guest-layout>
+    <h1 class="mb-2 text-2xl font-bold uppercase tracking-wide text-white" style="font-family: 'Barlow Condensed', sans-serif">Recuperar contraseña</h1>
     <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
         {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
     </div>
@@ -22,4 +23,7 @@
             </x-primary-button>
         </div>
     </form>
+    <div class="mt-6 border-t border-gray-800 pt-4 text-center text-sm text-gray-300">
+        <a href="{{ route('login') }}" class="font-semibold text-white underline">Volver a entrar</a>
+    </div>
 </x-guest-layout>
