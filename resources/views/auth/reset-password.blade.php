@@ -1,4 +1,5 @@
 <x-guest-layout>
+    <h1 class="mb-4 text-2xl font-bold uppercase tracking-wide text-white" style="font-family: 'Barlow Condensed', sans-serif">Nueva contraseña</h1>
     <form method="POST" action="{{ route('password.store') }}">
         @csrf
 

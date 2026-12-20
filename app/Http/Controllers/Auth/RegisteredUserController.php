@@ -12,6 +12,7 @@ use Illuminate\View\View;
 use App\Notifications\ConfirmEmail;
 use Illuminate\Support\Str;
 use App\Models\Notification;
+use App\Rules\CorreoConDominioReal;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Log;
 
@@ -34,7 +35,7 @@ class RegisteredUserController extends Controller
         // con los errores de cada campo, que es lo que queremos.
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users', new CorreoConDominioReal],
             'address' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', 'regex:/^\+52\d{10}$/', 'unique:users,phone_number'],
             'role' => ['required', 'in:user,vigilador'],
@@ -42,6 +43,9 @@ class RegisteredUserController extends Controller
         ], [
             'phone_number.regex' => 'Escribe un teléfono de México de 10 dígitos.',
             'phone_number.unique' => 'Ese teléfono ya está registrado.',
+            'role.required' => 'Elige si eres cliente o guardia.',
+            'role.in' => 'Elige si eres cliente o guardia.',
+            'email.unique' => 'Ese correo ya tiene cuenta. Entra o usa "¿Olvidaste tu contraseña?".',
         ]);
 
         try {
@@ -67,9 +71,15 @@ class RegisteredUserController extends Controller
                 "El usuario {$user->name} se registró con el teléfono ".PhoneNumber::display($user->phone_number).'. Verifícalo.'
             );
 
-            $user->notify(new ConfirmEmail($token));
+            // Si el correo no sale (servidor de correo caído), la cuenta ya
+            // existe: puede pedir otro enlace con "Reenviar".
+            try {
+                $user->notify(new ConfirmEmail($token));
+            } catch (\Throwable $e) {
+                Log::error('No se pudo enviar el correo de confirmación', ['exception' => get_class($e), 'message' => $e->getMessage()]);
+            }
 
-            return redirect('/login')->with('status', 'Revisa tu correo para confirmar tu cuenta.');
+            return redirect('/login')->with('status', "Listo. Te mandamos un enlace a {$user->email} para confirmar tu cuenta. Si no lo ves, revisa la carpeta de spam o pide otro.");
         } catch (\Throwable $e) {
             // Guardamos el detalle técnico en el log (sin datos del usuario) y al
             // usuario le mostramos un mensaje general: los mensajes de excepción

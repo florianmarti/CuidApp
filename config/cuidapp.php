@@ -9,6 +9,9 @@ return [
     // Correo al que escriben vecinos y vigiladores cuando su cuenta tiene un problema.
     'contact_email' => env('CUIDAPP_CONTACT_EMAIL'),
 
+    // Al registrarse, revisar que el dominio del correo exista (registro MX o A).
+    'verificar_dominio_correo' => (bool) env('CUIDAPP_VERIFICAR_DOMINIO_CORREO', true),
+
     // WhatsApp de ventas de la portada (solo dígitos, con 52). Vacío = sin botón.
     'whatsapp_ventas' => env('CUIDAPP_WHATSAPP_VENTAS', '525578501972'),
 

@@ -39,6 +39,12 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 // Rutas de confirmación de email
 Route::get('/confirm-email/{token}', [App\Http\Controllers\Auth\EmailConfirmationController::class, 'confirm'])
     ->name('email.confirm');
+Route::middleware('guest')->group(function () {
+    Route::get('/confirmacion/reenviar', [App\Http\Controllers\Auth\ReenviarConfirmacionController::class, 'create'])
+        ->name('confirmacion.reenviar');
+    Route::post('/confirmacion/reenviar', [App\Http\Controllers\Auth\ReenviarConfirmacionController::class, 'store'])
+        ->middleware('throttle:3,10')->name('confirmacion.reenviar.store');
+});
 
 // Rutas para usuarios autenticados (Breeze + Cuidapp)
 Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(function () {
