@@ -28,7 +28,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <a href="{{ route('admin.verify-documents') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md text-center hover:bg-blue-700">Verificar Documentos</a>
                         <a href="{{ route('admin.manage-profile-pictures') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md text-center hover:bg-blue-700">Fotos de Perfil</a>
-                        <a href="{{ route('admin.contratos') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md text-center hover:bg-blue-700">Gestionar Contratos</a>
+                        <a href="{{ route('admin.contratos') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md text-center hover:bg-blue-700">Guardias asignados</a>
                         <a href="{{ route('admin.vigiladores') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md text-center hover:bg-blue-700">Lista de Vigiladores</a>
                     </div>
                 </div>
@@ -99,7 +99,7 @@
             <!-- Después de "Zonas sin vigilador asignado" -->
 <div class="bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mt-6">
     <div class="p-6 text-gray-100">
-        <h3 class="text-lg font-semibold mb-4">Contratos Activos</h3>
+        <h3 class="text-lg font-semibold mb-4">Guardias asignados ahora</h3>
         @php
             $activeContratos = \App\Models\Contrato::where('status', 'active')->with('zona', 'vigilador')->get();
         @endphp

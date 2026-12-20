@@ -10,6 +10,7 @@ use App\Http\Controllers\ReportePublicoController;
 use App\Http\Controllers\SolicitudDemoController;
 use App\Http\Controllers\Admin\PuntoControlController;
 use App\Http\Controllers\Admin\ReporteController;
+use App\Http\Controllers\Admin\GuardiasAsignadosController;
 use App\Http\Controllers\Admin\TurnosController;
 use App\Http\Controllers\TurnoController;
 use Illuminate\Support\Facades\Route;
@@ -102,9 +103,16 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
 // Rutas para administradores (requiere rol 'admin')
 Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function () {
     Route::get('/admin/dashboard', [ZonaController::class, 'adminDashboard'])->name('admin.dashboard');
-    Route::get('/admin/contratos', [ZonaController::class, 'adminContratos'])->name('admin.contratos');
-    Route::get('/admin/contratos/{contrato}/assign', [ZonaController::class, 'assignVigilador'])->name('admin.contratos.assign');
-    Route::post('/admin/contratos/{contrato}', [ZonaController::class, 'storeVigilador'])->name('admin.contratos.store');
+    // Guardias asignados (en la base, "contratos": guardia + predio + turno + fechas).
+    Route::get('/admin/contratos', [GuardiasAsignadosController::class, 'index'])->name('admin.contratos');
+    Route::get('/admin/contratos/asignar', [GuardiasAsignadosController::class, 'create'])->name('admin.contratos.create');
+    Route::post('/admin/contratos/asignar', [GuardiasAsignadosController::class, 'store'])->name('admin.contratos.crear');
+    Route::get('/admin/contratos/{contrato}/editar', [GuardiasAsignadosController::class, 'edit'])->whereNumber('contrato')->name('admin.contratos.edit');
+    Route::patch('/admin/contratos/{contrato}', [GuardiasAsignadosController::class, 'update'])->whereNumber('contrato')->name('admin.contratos.update');
+    Route::post('/admin/contratos/{contrato}/terminar', [GuardiasAsignadosController::class, 'terminar'])->whereNumber('contrato')->name('admin.contratos.terminar');
+    Route::delete('/admin/contratos/{contrato}', [GuardiasAsignadosController::class, 'destroy'])->whereNumber('contrato')->name('admin.contratos.destroy');
+    Route::get('/admin/contratos/{contrato}/assign', [ZonaController::class, 'assignVigilador'])->whereNumber('contrato')->name('admin.contratos.assign');
+    Route::post('/admin/contratos/{contrato}', [ZonaController::class, 'storeVigilador'])->whereNumber('contrato')->name('admin.contratos.store');
     Route::get('/admin/offer/{zona}', [ZonaController::class, 'offer'])->name('admin.offer');
     Route::post('/admin/offer/{zona}', [ZonaController::class, 'storeOffer'])->name('admin.offer.store');
     Route::get('/admin/vigiladores', [ZonaController::class, 'vigiladores'])->name('admin.vigiladores');
