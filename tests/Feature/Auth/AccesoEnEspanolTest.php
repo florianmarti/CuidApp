@@ -142,4 +142,15 @@ class AccesoEnEspanolTest extends TestCase
         // Sin --clave-stdin no pide la contraseña en pantalla.
         $this->artisan('cuidapp:configurar-correo', ['buzon' => 'noreply@mostrodev.com'])->assertFailed();
     }
+
+    public function test_las_paginas_usan_el_icono_del_ojo_con_escudo(): void
+    {
+        foreach (['/', '/login', '/register'] as $url) {
+            $this->get($url)->assertOk()->assertSee('favicon.svg', false)->assertSee('apple-touch-icon.png', false);
+        }
+
+        foreach (['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest'] as $archivo) {
+            $this->assertFileExists(public_path($archivo));
+        }
+    }
 }

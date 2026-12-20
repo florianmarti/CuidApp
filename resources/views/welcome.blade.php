@@ -67,12 +67,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>CuidApp · El rondín que tu cliente sí puede ver</title>
     <meta name="description" content="Rondines con foto, hora del servidor y ubicación desde el celular del guardia, incidentes con evidencia y un reporte semanal para el dueño del predio por WhatsApp y PDF.">
-    <meta name="theme-color" content="#070B14">
     <meta property="og:title" content="CuidApp · El rondín que tu cliente sí puede ver">
     <meta property="og:description" content="Rondines verificables con foto, hora y ubicación, y reporte semanal para el dueño del predio.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url('/') }}">
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    @include('partials.iconos')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
