@@ -20,7 +20,7 @@ class PuntoControlController extends Controller
     public function zonas()
     {
         $zonas = Zona::withCount(['puntosControl as puntos_activos' => fn ($q) => $q->where('activo', true)])
-            ->with('user')
+            ->with(['user', 'contratos' => fn ($q) => $q->vigente()->with('vigilador')])
             ->orderBy('name')
             ->get();
 

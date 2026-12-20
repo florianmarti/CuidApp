@@ -41,10 +41,11 @@
 
             @if ($resumen)
                 <section class="mb-6 space-y-4 px-4 sm:px-0">
-                    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
                         @foreach ([
                             ['Predios', $resumen['predios'], route('admin.puntos.zonas')],
                             ['Guardias activos', $resumen['guardias'], route('admin.vigiladores')],
+                            ['Guardias suspendidos o de baja', $resumen['guardias_fuera'], route('admin.vigiladores')],
                             ['Rondines (7 días)', $resumen['rondines'], route('admin.reportes.index')],
                             ['Incidentes (7 días)', $resumen['incidentes'], route('admin.reportes.index')],
                         ] as [$titulo, $valor, $enlace])
@@ -56,7 +57,7 @@
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                         <a href="{{ route('admin.reportes.index') }}" class="rounded-lg bg-green-600 px-4 py-2 text-center font-semibold text-white hover:bg-green-500">Ver reportes</a>
-                        <a href="{{ route('admin.puntos.zonas') }}" class="rounded-lg border border-gray-600 px-4 py-2 text-center font-semibold text-gray-200 hover:border-gray-400">Puntos de control</a>
+                        <a href="{{ route('admin.puntos.zonas') }}" class="rounded-lg border border-gray-600 px-4 py-2 text-center font-semibold text-gray-200 hover:border-gray-400">Predios y puntos</a>
                         <a href="{{ route('admin.verify-documents') }}" class="rounded-lg border border-gray-600 px-4 py-2 text-center font-semibold text-gray-200 hover:border-gray-400">
                             Verificar documentos @if ($resumen['documentos'] > 0)<span class="ms-1 rounded-full bg-yellow-500 px-2 text-xs text-gray-900">{{ $resumen['documentos'] }}</span>@endif
                         </a>

@@ -20,6 +20,7 @@
                 <tr class="border-b border-gray-700 text-left">
                     <th class="px-4 py-3">Predio</th>
                     <th class="px-4 py-3">Dueño</th>
+                    <th class="px-4 py-3">Guardia</th>
                     <th class="px-4 py-3">Puntos activos</th>
                     <th class="px-4 py-3"></th>
                 </tr>
@@ -29,6 +30,15 @@
                     <tr class="border-b border-gray-700">
                         <td class="px-4 py-3">{{ $zona->name }} @if ($zona->es_demo)<span class="ms-1 rounded bg-purple-800 px-1 text-xs">demo</span>@endif</td>
                         <td class="px-4 py-3">{{ $zona->user?->name }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            @forelse ($zona->contratos as $contrato)
+                                <span class="block">{{ $contrato->vigilador?->name ?? 'Sin asignar' }}
+                                    @if ($contrato->vigilador)<x-estado-guardia :guardia="$contrato->vigilador" class="ms-1" />@endif
+                                </span>
+                            @empty
+                                <span class="text-yellow-300">Sin guardia</span>
+                            @endforelse
+                        </td>
                         <td class="px-4 py-3">{{ $zona->puntos_activos }}</td>
                         <td class="px-4 py-3">
                             <div class="flex flex-wrap justify-end gap-2">
@@ -39,7 +49,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="px-4 py-6 text-gray-400">Todavía no hay predios. Crea el primero abajo.</td></tr>
+                    <tr><td colspan="5" class="px-4 py-6 text-gray-400">Todavía no hay predios. Crea el primero abajo.</td></tr>
                 @endforelse
             </tbody>
         </table>

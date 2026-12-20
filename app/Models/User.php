@@ -82,6 +82,34 @@ class User extends Authenticatable implements MustVerifyEmail
         return $faltan;
     }
 
+    /** Los tres estados de un guardia, con su texto y su explicación para el admin. */
+    public const ESTADOS_GUARDIA = [
+        'activo' => ['Activo', 'Puede recibir ofertas y registrar rondines.'],
+        'suspendido' => ['Suspendido', 'Pausa temporal: no entra a la app ni registra rondines hasta que lo reactives. Su contrato sigue, sin turno.'],
+        'inactivo' => ['Dado de baja', 'Baja definitiva: no entra a la app y sus contratos se terminaron.'],
+    ];
+
+    /** Un solo estado para todo el sistema: activo, suspendido o inactivo (dado de baja). */
+    public function estadoGuardia(): string
+    {
+        if ($this->is_inactive) {
+            return 'inactivo';
+        }
+
+        return $this->is_suspended ? 'suspendido' : 'activo';
+    }
+
+    public function estaActivo(): bool
+    {
+        return $this->estadoGuardia() === 'activo';
+    }
+
+    /** Guardias que hoy pueden trabajar: ni suspendidos ni dados de baja. */
+    public function scopeGuardiasActivos($query)
+    {
+        return $query->where('role', 'vigilador')->where('is_suspended', false)->where('is_inactive', false);
+    }
+
     /** Un guardia puede hacer rondines si está activo y su expediente está completo. */
     public function puedeHacerRondines(): bool
     {

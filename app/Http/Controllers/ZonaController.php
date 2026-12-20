@@ -593,9 +593,17 @@ public function approveDocument($documentId)
     // Métodos relacionados con Vigiladores
     public function vigiladores()
     {
-        $vigiladores = User::where('role', 'vigilador')->get();
+        // Activos primero, después suspendidos y al final los dados de baja.
+        $vigiladores = User::where('role', 'vigilador')
+            ->orderBy('is_inactive')->orderBy('is_suspended')->orderBy('name')
+            ->get();
 
-        return view('admin.vigiladores', compact('vigiladores'));
+        $predios = Contrato::vigente()->whereIn('vigilador_id', $vigiladores->pluck('id'))
+            ->with('zona')->get()->groupBy('vigilador_id');
+
+        $conteo = $vigiladores->countBy(fn (User $v) => $v->estadoGuardia());
+
+        return view('admin.vigiladores', compact('vigiladores', 'predios', 'conteo'));
     }
 
     public function inactivateVigilador($userId)
@@ -615,13 +623,36 @@ public function approveDocument($documentId)
             return redirect()->route('admin.vigiladores')->with('error', "Error al inactivar al vigilador {$user->name}.");
         }
 
+        // Una baja definitiva termina sus contratos: el predio queda sin guardia y se ve así.
+        $terminados = 0;
+        Contrato::vigente()->where('vigilador_id', $user->id)->with('zona')->get()
+            ->each(function (Contrato $contrato) use ($user, &$terminados) {
+                $contrato->update(['status' => 'finished', 'end_date' => now(), 'is_working' => false]);
+                $terminados++;
+
+                if ($contrato->zona?->user_id && $contrato->zona->user_id !== Auth::id()) {
+                    Notification::create([
+                        'user_id' => $contrato->zona->user_id,
+                        'contrato_id' => $contrato->id,
+                        'message' => "{$user->name} ya no cuida {$contrato->zona->name}. El administrador asignará a otro guardia.",
+                        'read' => false,
+                    ]);
+                }
+            });
+
+        // Las ofertas que tenía sin contestar vuelven a quedar libres para asignarlas a otro.
+        Contrato::where('vigilador_id', $user->id)->where('status', 'offered')
+            ->update(['status' => 'pending', 'vigilador_id' => null]);
+
         Notification::create([
             'user_id' => $user->id,
             'message' => "Tu cuenta ha sido inactivada permanentemente debido a múltiples rechazos o incumplimiento de reglas. Contacta al administrador para más información.",
             'read' => false,
         ]);
 
-        return redirect()->route('admin.vigiladores')->with('status', "Vigilador {$user->name} ha sido inactivado permanentemente.");
+        $extra = $terminados > 0 ? " Se terminó su contrato en {$terminados} predio(s); asigna otro guardia desde Contratos." : '';
+
+        return redirect()->route('admin.vigiladores')->with('status', "{$user->name} quedó dado de baja.{$extra}");
     }
 
     public function toggleVigiladorStatus(Request $request, $userId)
@@ -639,20 +670,25 @@ public function approveDocument($documentId)
             return redirect()->route('admin.vigiladores')->with('error', 'Error al actualizar el estado del vigilador.');
         }
 
+        // Suspendido no puede estar "en turno": su contrato sigue, pero sin trabajar.
+        if ($newStatus) {
+            Contrato::where('vigilador_id', $user->id)->where('is_working', true)->update(['is_working' => false]);
+        }
+
         if ($newStatus) {
             Notification::create([
                 'user_id' => $user->id,
                 'message' => "Tu cuenta ha sido suspendida temporalmente. En breve solucionaremos este inconveniente.",
                 'read' => false,
             ]);
-            $message = "Vigilador {$user->name} ha sido suspendido.";
+            $message = "{$user->name} quedó suspendido: no puede registrar rondines hasta que lo reactives.";
         } else {
             Notification::create([
                 'user_id' => $user->id,
                 'message' => "Tu cuenta ha sido reactivada por el administrador. Ya puedes continuar usando Cuidapp.",
                 'read' => false,
             ]);
-            $message = "Vigilador {$user->name} ha sido reactivado.";
+            $message = "{$user->name} está activo otra vez.";
         }
 
         return redirect()->route('admin.vigiladores')->with('status', $message);
