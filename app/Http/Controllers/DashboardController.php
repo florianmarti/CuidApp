@@ -37,7 +37,10 @@ class DashboardController extends Controller
             $semana = now()->subDays(7);
             $resumen = [
                 'predios' => Zona::count(),
-                'guardias' => User::where('role', 'vigilador')->where('is_suspended', false)->count(),
+                'guardias' => User::guardiasActivos()->count(),
+                'guardias_fuera' => User::where('role', 'vigilador')
+                    ->where(fn ($q) => $q->where('is_suspended', true)->orWhere('is_inactive', true))
+                    ->count(),
                 'rondines' => Rondin::where('registrado_en', '>=', $semana)->count(),
                 'incidentes' => Incidente::where('registrado_en', '>=', $semana)->count(),
                 'documentos' => Document::whereNull('verified')->orWhere('verified', false)->count(),

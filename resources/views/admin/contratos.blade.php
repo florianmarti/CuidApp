@@ -114,7 +114,15 @@
                                     <tr>
                                         <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->zona->name }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->zona->user->name }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->vigilador->name ?? 'Sin asignar' }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-gray-100">
+                                            {{ $contrato->vigilador->name ?? 'Sin asignar' }}
+                                            @if ($contrato->vigilador)
+                                                <x-estado-guardia :guardia="$contrato->vigilador" class="ms-1" />
+                                                @unless ($contrato->vigilador->estaActivo())
+                                                    <span class="block text-xs text-yellow-300">No puede registrar rondines en este predio.</span>
+                                                @endunless
+                                            @endif
+                                        </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->type }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->start_date->format('d/m/Y') }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap text-gray-100">{{ $contrato->end_date?->format('d/m/Y') ?? 'Sin definir' }}</td>
