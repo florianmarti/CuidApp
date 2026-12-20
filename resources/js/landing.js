@@ -31,9 +31,10 @@ if (movimiento.matches || !hayObservador) {
 function contar(contenedor) {
     contenedor.querySelectorAll('[data-contar]').forEach((el) => {
         const final = Number(el.dataset.contar);
-        const inicio = performance.now();
+        let inicio = null;
         const paso = (ahora) => {
-            const t = Math.min((ahora - inicio) / 1400, 1);
+            if (inicio === null) inicio = ahora;
+            const t = Math.min(Math.max((ahora - inicio) / 1400, 0), 1);
             el.textContent = String(Math.round(final * (1 - Math.pow(1 - t, 3))));
             if (t < 1) requestAnimationFrame(paso);
         };
