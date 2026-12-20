@@ -177,6 +177,25 @@ class RondinTest extends TestCase
             ->assertSee('capture="environment"', false);
     }
 
+    public function test_mi_turno_separa_la_foto_del_incidente_de_la_del_rondin(): void
+    {
+        $e = $this->escenario();
+        $this->actingAs($e['guardia'])->get('/mi-turno')
+            ->assertOk()
+            ->assertSee('toma la foto del punto y listo')
+            ->assertSee('Para el rondín no hace falta llenar nada aquí')
+            ->assertSee('Es otra foto, distinta a la del rondín')
+            ->assertDontSee('Foto (obligatoria)');
+    }
+
+    public function test_el_rondin_avisa_que_no_falta_nada_mas(): void
+    {
+        $e = $this->escenario();
+        $respuesta = $this->registrar($e)->assertCreated();
+        $this->assertStringStartsWith('Rondín registrado en Portón norte', $respuesta->json('mensaje'));
+        $this->assertStringEndsWith('Listo, no tienes que llenar nada más.', $respuesta->json('mensaje'));
+    }
+
     public function test_mi_turno_explica_que_falta_del_expediente(): void
     {
         $guardia = User::factory()->vigilador()->create(['phone_verified' => false]);
