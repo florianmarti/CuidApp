@@ -430,10 +430,7 @@
         </div>
     </main>
 
-    <footer class="pt-wrap pt-pie">
-        <span>CuidApp · {{ now()->year }}</span>
-        <span>Hecho por <a href="https://www.mostrodev.com" target="_blank" rel="noopener">Mostrodev</a></span>
-    </footer>
+    @include('partials.pie', ['clase' => 'pt-wrap pt-pie'])
 
     {{-- Botón fijo en celular; se esconde al llegar al formulario. --}}
     <a href="#demo" class="pt-btn pt-btn-rojo pt-barra-movil" data-barra-movil>Solicitar demo</a>

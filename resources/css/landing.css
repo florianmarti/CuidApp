@@ -244,8 +244,17 @@ body.pt { margin: 0; background: var(--noche); color: #fff; font: 17px/1.55 'Bar
 .pt-911 { display: flex; gap: 18px; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--linea); font-size: 15px; color: var(--texto-2); }
 .pt-911 strong { color: #fff; }
 .pt-911-n { font: 700 36px/1 var(--titulo); border: 2px solid #fff; padding: 4px 10px; color: #fff; flex: none; }
-.pt-pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-block: 26px 36px; font-size: 15px; color: var(--gris); }
-.pt-pie a { color: #fff; font-weight: 600; }
+.pt-pie { padding-block: 28px 36px; border-top: 1px solid var(--linea); }
+
+/* ---------- Pie común (mismo bloque en app.css) ---------- */
+.cu-pie { text-align: center; font-size: 15px; line-height: 1.6; color: #9AA3B5; }
+.cu-pie p { margin: 0; }
+.cu-pie a { color: inherit; text-decoration: none; }
+.cu-pie a:hover, .cu-pie a:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.cu-pie .cu-pie-marca { color: #FF6A55; font-weight: 600; }
+.cu-pie .cu-pie-oferta { color: #6FA8FF; }
+.cu-pie-enlaces { margin-top: 6px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+@media (max-width: 640px) { .cu-pie-sep { display: none; } .cu-pie-autor { display: block; } }
 
 /* ---------- Botón fijo en celular ---------- */
 .pt-barra-movil { display: none; }

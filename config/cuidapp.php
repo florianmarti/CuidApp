@@ -15,6 +15,22 @@ return [
     // WhatsApp de ventas de la portada (solo dígitos, con 52). Vacío = sin botón.
     'whatsapp_ventas' => env('CUIDAPP_WHATSAPP_VENTAS', '525578501972'),
 
+    /*
+    | Datos legales del aviso de privacidad y los términos. Mientras falte
+    | alguno, esas dos páginas no existen (404) y el pie no las enlaza:
+    | no se publican datos legales inventados.
+    */
+    'legal' => [
+        // Quien responde por los datos: persona o empresa, tal como está registrada.
+        'responsable' => env('CUIDAPP_LEGAL_RESPONSABLE'),
+        // Domicilio para recibir notificaciones.
+        'domicilio' => env('CUIDAPP_LEGAL_DOMICILIO'),
+        // Correo para pedir acceso, corrección o borrado de datos.
+        'correo' => env('CUIDAPP_LEGAL_CORREO'),
+        // Fecha de la última actualización que se muestra en las páginas.
+        'actualizado' => env('CUIDAPP_LEGAL_ACTUALIZADO', '20 de diciembre de 2026'),
+    ],
+
     // Nombre de la empresa de seguridad que aparece en el encabezado del reporte.
     'empresa_nombre' => env('CUIDAPP_EMPRESA_NOMBRE', 'CuidApp Seguridad'),
 
