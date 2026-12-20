@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PuntoControl;
+use App\Models\User;
 use App\Models\Zona;
 use Illuminate\Http\Request;
 
@@ -23,7 +24,30 @@ class PuntoControlController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.puntos.zonas', compact('zonas'));
+        // Posibles dueños: cuentas de vecino/cliente. Si no hay dueño con cuenta, el predio queda a nombre del admin.
+        $duenos = User::where('role', 'user')->orderBy('name')->get(['id', 'name', 'email']);
+
+        return view('admin.puntos.zonas', compact('zonas', 'duenos'));
+    }
+
+    /**
+     * El admin da de alta un predio (por ejemplo, un cliente de la empresa de seguridad)
+     * y pasa directo al mapa para poner el primer punto.
+     */
+    public function storePredio(Request $request)
+    {
+        $datos = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'user_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('role', 'user')],
+        ], [], ['name' => 'nombre del predio', 'user_id' => 'dueño']);
+
+        $zona = Zona::create([
+            'name' => $datos['name'],
+            'user_id' => $datos['user_id'] ?? $request->user()->id,
+        ]);
+
+        return redirect()->route('admin.puntos.index', $zona)
+            ->with('status', "Predio «{$zona->name}» creado. Ahora toca el mapa donde está el primer punto.");
     }
 
     public function index(Zona $zona)

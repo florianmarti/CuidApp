@@ -103,6 +103,7 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
 
     // Fase 2: puntos de control (mapa) y reportes.
     Route::get('/admin/puntos', [PuntoControlController::class, 'zonas'])->name('admin.puntos.zonas');
+    Route::post('/admin/predios', [PuntoControlController::class, 'storePredio'])->name('admin.predios.store');
     Route::get('/admin/zonas/{zona}/puntos', [PuntoControlController::class, 'index'])->name('admin.puntos.index');
     Route::post('/admin/zonas/{zona}/puntos', [PuntoControlController::class, 'store'])->name('admin.puntos.store');
     Route::patch('/admin/puntos/{punto}', [PuntoControlController::class, 'update'])->name('admin.puntos.update');

@@ -22,7 +22,7 @@ class DocumentPrivacyTest extends TestCase
         Storage::fake('public');
     }
 
-    private function upload(User $user, string $type = 'DNI')
+    private function upload(User $user, string $type = Document::IDENTIFICACION)
     {
         return $this->actingAs($user)->post(route('profile.document'), [
             'document' => UploadedFile::fake()->image('ine.jpg'),
@@ -81,7 +81,7 @@ class DocumentPrivacyTest extends TestCase
     {
         $owner = User::factory()->create();
         Storage::disk('public')->put('documents/viejo.jpg', 'contenido');
-        $document = Document::create(['user_id' => $owner->id, 'file_path' => 'viejo.jpg', 'type' => 'DNI', 'verified' => false]);
+        $document = Document::create(['user_id' => $owner->id, 'file_path' => 'viejo.jpg', 'type' => Document::IDENTIFICACION, 'verified' => false]);
 
         $this->actingAs($owner)->get(route('documents.show', $document))->assertOk();
     }
@@ -90,7 +90,7 @@ class DocumentPrivacyTest extends TestCase
     {
         $owner = User::factory()->create();
         Storage::disk('public')->put('documents/viejo.jpg', 'contenido');
-        Document::create(['user_id' => $owner->id, 'file_path' => 'viejo.jpg', 'type' => 'DNI', 'verified' => false]);
+        Document::create(['user_id' => $owner->id, 'file_path' => 'viejo.jpg', 'type' => Document::IDENTIFICACION, 'verified' => false]);
 
         $this->artisan('documents:move-to-private')->assertSuccessful();
 

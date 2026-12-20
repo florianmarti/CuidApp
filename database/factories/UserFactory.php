@@ -48,7 +48,7 @@ class UserFactory extends Factory
     {
         return $this->state(fn () => ['role' => 'vigilador'])
             ->afterCreating(function (\App\Models\User $user) {
-                $user->documents()->create(['file_path' => 'ine.jpg', 'type' => 'DNI', 'verified' => true]);
+                $user->documents()->create(['file_path' => 'ine.jpg', 'type' => \App\Models\Document::IDENTIFICACION, 'verified' => true]);
             });
     }
 

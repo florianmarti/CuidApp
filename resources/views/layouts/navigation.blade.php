@@ -7,7 +7,7 @@
         ['admin.manage-profile-pictures', 'admin.manage-profile-pictures', 'Fotos de perfil'],
         ['admin.contratos', 'admin.contratos', 'Contratos'],
         ['admin.vigiladores', 'admin.vigiladores', 'Vigiladores'],
-        ['admin.puntos.zonas', 'admin.puntos.*', 'Puntos de control'],
+        ['admin.puntos.zonas', 'admin.puntos.*', 'Predios y puntos'],
         ['admin.reportes.index', 'admin.reportes.*', 'Reportes'],
     ];
 @endphp

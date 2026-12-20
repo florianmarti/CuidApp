@@ -85,8 +85,8 @@
                 <h4 class="mt-4 font-semibold dark:text-gray-200">Documentos</h4>
                 @php
                     $documentTypes = $user->role === 'vigilador'
-                        ? ['DNI', 'Antecedentes penales', 'Comprobante de dirección', 'Selfie']
-                        : ['DNI', 'Comprobante de dirección', 'Selfie'];
+                        ? [\App\Models\Document::IDENTIFICACION, 'Antecedentes penales', 'Comprobante de dirección', 'Selfie']
+                        : [\App\Models\Document::IDENTIFICACION, 'Comprobante de dirección', 'Selfie'];
                 @endphp
                 @foreach ($documentTypes as $type)
                     <p class="mt-2">
@@ -113,7 +113,7 @@
                     <div>
                         <x-input-label for="type" :value="__('Tipo de documento')" />
                         <select id="type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
-                            <option value="DNI">DNI</option>
+                            <option value="{{ \App\Models\Document::IDENTIFICACION }}">Identificación oficial (INE, licencia de conducir o pasaporte)</option>
                             <option value="Comprobante de dirección">Comprobante de dirección</option>
                             @if (auth()->user()->role === 'vigilador')
                                 <option value="Antecedentes penales">Antecedentes penales</option>

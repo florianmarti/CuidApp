@@ -13,7 +13,7 @@
         @endif
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p id="ayuda-mapa" class="text-gray-300">Haz clic en el mapa para ubicar el punto.</p>
+            <p id="ayuda-mapa" class="text-gray-300"><strong>Paso 1:</strong> toca el mapa donde está el punto. <strong>Paso 2:</strong> llena el formulario de abajo y toca Guardar punto.</p>
             <button type="button" id="centrar-en-mi" class="rounded bg-gray-700 px-3 py-1 text-gray-100">Centrar en mi ubicación</button>
         </div>
 
