@@ -5,7 +5,7 @@
         ['admin.dashboard', 'admin.dashboard', 'Panel de administración'],
         ['admin.verify-documents', 'admin.verify-documents', 'Verificar documentos'],
         ['admin.manage-profile-pictures', 'admin.manage-profile-pictures', 'Fotos de perfil'],
-        ['admin.contratos', 'admin.contratos', 'Contratos'],
+        ['admin.contratos', 'admin.contratos*', 'Guardias asignados'],
         ['admin.vigiladores', 'admin.vigiladores', 'Vigiladores'],
         ['admin.puntos.zonas', 'admin.puntos.*', 'Predios y puntos'],
         ['admin.relevos', 'admin.relevos', 'Relevos'],

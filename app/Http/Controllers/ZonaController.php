@@ -133,19 +133,6 @@ class ZonaController extends Controller
         return redirect('/dashboard')->with('status', 'Solicitud enviada al administrador.');
     }
 
-    public function adminContratos(Request $request)
-    {
-        $contratos = Contrato::with('zona', 'vigilador')->get()->groupBy('status');
-
-        return view('admin.contratos', [
-            'contratosPendientes' => $contratos['pending'] ?? collect(),
-            'contratosOfertados' => $contratos['offered'] ?? collect(),
-            'contratosActivos' => $contratos['active'] ?? collect(),
-            'contratosFinalizados' => $contratos['finished'] ?? collect(),
-            'contratosRechazados' => $contratos['rejected'] ?? collect(),
-        ]);
-    }
-
     /**
      * Vigiladores a los que el admin puede ofrecer un contrato: rol vigilador,
      * no suspendidos ni dados de baja, con al menos un documento aprobado y
@@ -621,7 +608,7 @@ public function approveDocument($documentId)
         $terminados = 0;
         Contrato::vigente()->where('vigilador_id', $user->id)->with('zona')->get()
             ->each(function (Contrato $contrato) use ($user, &$terminados) {
-                $contrato->update(['status' => 'finished', 'end_date' => now(), 'is_working' => false]);
+                $contrato->forceFill(['status' => 'finished', 'end_date' => now(), 'is_working' => false, 'motivo_fin' => 'Guardia dado de baja.', 'terminado_por_id' => Auth::id()])->save();
                 $terminados++;
 
                 if ($contrato->zona?->user_id && $contrato->zona->user_id !== Auth::id()) {
@@ -644,7 +631,7 @@ public function approveDocument($documentId)
             'read' => false,
         ]);
 
-        $extra = $terminados > 0 ? " Se terminó su contrato en {$terminados} predio(s); asigna otro guardia desde Contratos." : '';
+        $extra = $terminados > 0 ? " Se terminó su contrato en {$terminados} predio(s); asigna otro guardia desde Guardias asignados." : '';
 
         return redirect()->route('admin.vigiladores')->with('status', "{$user->name} quedó dado de baja.{$extra}");
     }

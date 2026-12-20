@@ -63,4 +63,21 @@ class Contrato extends Model
     {
         return $this->belongsTo(User::class, 'vigilador_id');
     }
+
+    public function terminadoPor()
+    {
+        return $this->belongsTo(User::class, 'terminado_por_id');
+    }
+
+    /** Solicitudes y ofertas que nadie ha aceptado: se pueden borrar sin perder historial. */
+    public function sePuedeBorrar(): bool
+    {
+        return in_array($this->status, ['pending', 'offered', 'rejected'], true);
+    }
+
+    /** Lo que el admin puede editar o terminar: ofertas y asignaciones activas. */
+    public function sePuedeEditar(): bool
+    {
+        return in_array($this->status, ['offered', 'active'], true);
+    }
 }

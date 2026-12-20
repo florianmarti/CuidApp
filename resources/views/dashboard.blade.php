@@ -81,7 +81,7 @@
                             <p class="text-yellow-300">Hay {{ $pendingContractsCount }} solicitud(es) pendiente(s) por revisar.</p>
                             <a href="{{ route('admin.contratos') }}"
                                class="inline-block bg-blue-600 text-white font-semibold px-4 py-2 mt-2 rounded-md hover:bg-blue-700">
-                                Revisar Contratos Pendientes
+                                Revisar solicitudes de guardia
                             </a>
                         </div>
                     @endif
