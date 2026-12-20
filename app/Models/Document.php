@@ -14,7 +14,10 @@ class Document extends Model
      * Tipos de documento aceptados. Antes "type" era texto libre; ahora solo
      * se acepta uno de esta lista (lo valida ProfileController).
      */
-    public const TYPES = ['DNI', 'Comprobante de dirección', 'Antecedentes penales', 'Selfie'];
+    /** INE, licencia de conducir o pasaporte. Antes se llamaba 'DNI' (ver migración). */
+    public const IDENTIFICACION = 'Identificación oficial';
+
+    public const TYPES = [self::IDENTIFICACION, 'Comprobante de dirección', 'Antecedentes penales', 'Selfie'];
 
     /** Los archivos nuevos van al disco privado (storage/app/private). */
     public const DISK = 'local';

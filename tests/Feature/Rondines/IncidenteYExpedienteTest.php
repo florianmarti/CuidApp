@@ -64,7 +64,7 @@ class IncidenteYExpedienteTest extends TestCase
     {
         $guardia = User::factory()->create(['role' => 'vigilador', 'phone_verified' => false]);
         $this->assertSame([
-            'INE aprobada', 'Antecedentes penales aprobados', 'Foto (selfie) aprobada',
+            'Identificación oficial aprobada (INE, licencia o pasaporte)', 'Antecedentes penales aprobados', 'Foto (selfie) aprobada',
             'Teléfono verificado por el admin', 'Contacto de emergencia (en tu perfil)',
         ], $guardia->faltantesDelExpediente());
 

@@ -21,7 +21,7 @@
                     <a href="{{ route('admin.manage-profile-pictures') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.manage-profile-pictures') ? 'bg-gray-700' : '' }}">Fotos de Perfil</a>
                     <a href="{{ route('admin.contratos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.contratos') ? 'bg-gray-700' : '' }}">Contratos</a>
                     <a href="{{ route('admin.vigiladores') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.vigiladores') ? 'bg-gray-700' : '' }}">Vigiladores</a>
-                    <a href="{{ route('admin.puntos.zonas') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.puntos.*') ? 'bg-gray-700' : '' }}">Puntos de control</a>
+                    <a href="{{ route('admin.puntos.zonas') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.puntos.*') ? 'bg-gray-700' : '' }}">Predios y puntos</a>
                     <a href="{{ route('admin.reportes.index') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.reportes.*') ? 'bg-gray-700' : '' }}">Reportes</a>
                 </nav>
             </aside>

@@ -51,7 +51,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * Documentos que el admin debe aprobar antes de que un guardia pueda
      * registrar rondines (Fase 2).
      */
-    public const DOCUMENTOS_EXPEDIENTE = ['DNI', 'Antecedentes penales', 'Selfie'];
+    public const DOCUMENTOS_EXPEDIENTE = [Document::IDENTIFICACION, 'Antecedentes penales', 'Selfie'];
 
     /**
      * Lo que le falta al expediente del guardia, en palabras para mostrarle.
@@ -64,7 +64,7 @@ class User extends Authenticatable implements MustVerifyEmail
         $faltan = [];
         $aprobados = $this->documents()->where('verified', true)->pluck('type')->all();
 
-        $nombres = ['DNI' => 'INE aprobada', 'Antecedentes penales' => 'Antecedentes penales aprobados', 'Selfie' => 'Foto (selfie) aprobada'];
+        $nombres = [Document::IDENTIFICACION => 'Identificación oficial aprobada (INE, licencia o pasaporte)', 'Antecedentes penales' => 'Antecedentes penales aprobados', 'Selfie' => 'Foto (selfie) aprobada'];
         foreach (self::DOCUMENTOS_EXPEDIENTE as $tipo) {
             if (! in_array($tipo, $aprobados, true)) {
                 $faltan[] = $nombres[$tipo];
