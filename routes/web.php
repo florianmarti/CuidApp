@@ -10,6 +10,8 @@ use App\Http\Controllers\ReportePublicoController;
 use App\Http\Controllers\SolicitudDemoController;
 use App\Http\Controllers\Admin\PuntoControlController;
 use App\Http\Controllers\Admin\ReporteController;
+use App\Http\Controllers\Admin\ClientesController;
+use App\Http\Controllers\Admin\ContratosServicioController;
 use App\Http\Controllers\Admin\GuardiasAsignadosController;
 use App\Http\Controllers\Admin\TurnosController;
 use App\Http\Controllers\TurnoController;
@@ -134,6 +136,20 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
     Route::post('/admin/phone/{user}/approve', [ZonaController::class, 'approvePhone'])->name('admin.phone.approve');
     Route::post('/admin/phone/{user}/reject', [ZonaController::class, 'rejectPhone'])->name('admin.phone.reject');
     Route::post('/admin/phone/{user}/add', [ZonaController::class, 'addPhone'])->name('admin.phone.add');
+
+    // Clientes y su contrato de servicio.
+    Route::get('/admin/clientes', [ClientesController::class, 'index'])->name('admin.clientes.index');
+    Route::get('/admin/clientes/nuevo', [ClientesController::class, 'create'])->name('admin.clientes.create');
+    Route::post('/admin/clientes', [ClientesController::class, 'store'])->name('admin.clientes.store');
+    Route::get('/admin/clientes/{cliente}', [ClientesController::class, 'show'])->whereNumber('cliente')->name('admin.clientes.show');
+    Route::get('/admin/clientes/{cliente}/editar', [ClientesController::class, 'edit'])->whereNumber('cliente')->name('admin.clientes.edit');
+    Route::patch('/admin/clientes/{cliente}', [ClientesController::class, 'update'])->whereNumber('cliente')->name('admin.clientes.update');
+    Route::delete('/admin/clientes/{cliente}', [ClientesController::class, 'destroy'])->whereNumber('cliente')->name('admin.clientes.destroy');
+    Route::get('/admin/clientes/{cliente}/contratos/nuevo', [ContratosServicioController::class, 'create'])->whereNumber('cliente')->name('admin.contratos-servicio.create');
+    Route::post('/admin/clientes/{cliente}/contratos', [ContratosServicioController::class, 'store'])->whereNumber('cliente')->name('admin.contratos-servicio.store');
+    Route::get('/admin/contratos-servicio/{contratoServicio}/editar', [ContratosServicioController::class, 'edit'])->whereNumber('contratoServicio')->name('admin.contratos-servicio.edit');
+    Route::patch('/admin/contratos-servicio/{contratoServicio}', [ContratosServicioController::class, 'update'])->whereNumber('contratoServicio')->name('admin.contratos-servicio.update');
+    Route::post('/admin/contratos-servicio/{contratoServicio}/terminar', [ContratosServicioController::class, 'terminar'])->whereNumber('contratoServicio')->name('admin.contratos-servicio.terminar');
 
     // Fase 2: puntos de control (mapa) y reportes.
     Route::get('/admin/puntos', [PuntoControlController::class, 'zonas'])->name('admin.puntos.zonas');

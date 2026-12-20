@@ -4,17 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Contrato;
-use App\Models\Incidente;
 use App\Models\Notification;
-use App\Models\Rondin;
 use App\Models\Turno;
 use App\Models\User;
 use App\Models\Zona;
-use App\Services\Turnos\ControlDeTurnos;
+use App\Services\Asignaciones\AsignacionesDeGuardias;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -148,7 +145,7 @@ class GuardiasAsignadosController extends Controller
         return redirect()->route('admin.contratos')->with('status', 'Asignación actualizada.'.($activo && $antes !== $despues ? ' Avisamos al guardia y al dueño.' : ''));
     }
 
-    public function terminar(Request $request, Contrato $contrato, ControlDeTurnos $turnos): RedirectResponse
+    public function terminar(Request $request, Contrato $contrato, AsignacionesDeGuardias $asignaciones): RedirectResponse
     {
         if ($contrato->status !== 'active') {
             return redirect()->route('admin.contratos')->with('error', 'Solo se terminan asignaciones activas. Una oferta sin aceptar se borra.');
@@ -161,65 +158,17 @@ class GuardiasAsignadosController extends Controller
             'motivo_fin.min' => 'Escribe el motivo con un poco más de detalle.',
         ]);
 
-        $admin = Auth::user();
-        $guardia = $contrato->vigilador;
-
-        DB::transaction(function () use ($contrato, $datos, $admin, $turnos) {
-            Turno::abiertos()->where('contrato_id', $contrato->id)->with('zona', 'vigilador')->get()
-                ->each(fn (Turno $t) => $turnos->cerrarPorAdmin($t, $admin, 'Asignación terminada: '.$datos['motivo_fin']));
-
-            $contrato->forceFill([
-                'status' => 'finished',
-                'end_date' => now(),
-                'is_working' => false,
-                'motivo_fin' => $datos['motivo_fin'],
-                'terminado_por_id' => $admin->id,
-            ])->save();
-        });
-
-        $this->avisar(
-            $contrato,
-            "Tu asignación en {$contrato->zona?->name} terminó hoy. Motivo: {$datos['motivo_fin']}",
-            ($guardia?->name ?? 'El guardia')." ya no cuida {$contrato->zona?->name}. El administrador asignará a otro guardia."
-        );
+        $asignaciones->terminar($contrato, Auth::user(), $datos['motivo_fin']);
 
         return redirect()->route('admin.contratos')
             ->with('status', 'Asignación terminada. Su turno abierto se cerró y avisamos al guardia y al dueño.');
     }
 
-    public function destroy(Contrato $contrato): RedirectResponse
+    public function destroy(Contrato $contrato, AsignacionesDeGuardias $asignaciones): RedirectResponse
     {
-        $tieneHistorial = Turno::where('contrato_id', $contrato->id)->exists()
-            || Rondin::where('contrato_id', $contrato->id)->exists()
-            || Incidente::where('contrato_id', $contrato->id)->exists();
-
-        if (! $contrato->sePuedeBorrar() || $tieneHistorial) {
+        if (! $asignaciones->cancelar($contrato, Auth::user())) {
             return redirect()->route('admin.contratos')
                 ->with('error', 'Esta asignación ya tiene historial de turnos o rondines, así que no se borra. Si sigue activa, termínala.');
-        }
-
-        $zona = $contrato->zona;
-        $guardiaId = $contrato->status === 'offered' ? $contrato->vigilador_id : null;
-        $eraSolicitud = $contrato->status === 'pending';
-
-        DB::transaction(function () use ($contrato) {
-            Notification::where('contrato_id', $contrato->id)->delete();
-            $contrato->delete();
-        });
-
-        if ($guardiaId) {
-            Notification::create([
-                'user_id' => $guardiaId,
-                'message' => "La oferta para cuidar {$zona?->name} se canceló.",
-                'read' => false,
-            ]);
-        }
-        if ($eraSolicitud && $zona?->user_id && $zona->user_id !== Auth::id()) {
-            Notification::create([
-                'user_id' => $zona->user_id,
-                'message' => "El administrador cerró tu solicitud de guardia para {$zona->name}. Si la necesitas, puedes pedirla de nuevo.",
-                'read' => false,
-            ]);
         }
 
         return redirect()->route('admin.contratos')->with('status', 'Listo, se borró.');

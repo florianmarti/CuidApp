@@ -23,6 +23,11 @@ class Zona extends Model
         return $this->hasMany(Contrato::class, 'zona_id');
     }
 
+    public function contratosServicio()
+    {
+        return $this->belongsToMany(ContratoServicio::class, 'contrato_servicio_zona');
+    }
+
     public function puntosControl()
     {
         return $this->hasMany(PuntoControl::class)->orderBy('nombre');

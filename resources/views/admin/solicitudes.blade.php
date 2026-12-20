@@ -34,6 +34,11 @@
                                 @if ($s->email)
                                     <a href="mailto:{{ $s->email }}" class="rounded-lg border border-gray-600 px-3 py-2 text-gray-200 hover:border-gray-400">{{ $s->email }}</a>
                                 @endif
+                                @if ($s->cliente)
+                                    <a href="{{ route('admin.clientes.show', $s->cliente) }}" class="rounded-lg border border-gray-600 px-3 py-2 text-gray-200 hover:border-gray-400">Ver cliente</a>
+                                @else
+                                    <a href="{{ route('admin.clientes.create', ['solicitud' => $s->id]) }}" class="rounded-lg bg-[#D71200] px-3 py-2 font-semibold text-white hover:bg-red-700">Convertir en cliente</a>
+                                @endif
                                 <form method="POST" action="{{ route('admin.solicitudes.atender', $s) }}">
                                     @csrf
                                     <button class="rounded-lg border border-gray-600 px-3 py-2 text-gray-200 hover:border-gray-400">
