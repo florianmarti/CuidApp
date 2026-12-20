@@ -8,6 +8,7 @@
         ['admin.contratos', 'admin.contratos', 'Contratos'],
         ['admin.vigiladores', 'admin.vigiladores', 'Vigiladores'],
         ['admin.puntos.zonas', 'admin.puntos.*', 'Predios y puntos'],
+        ['admin.relevos', 'admin.relevos', 'Relevos'],
         ['admin.reportes.index', 'admin.reportes.*', 'Reportes'],
         ['admin.solicitudes.index', 'admin.solicitudes.*', 'Solicitudes de demo'],
     ];

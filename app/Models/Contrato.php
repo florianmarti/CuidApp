@@ -36,7 +36,20 @@ class Contrato extends Model
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()));
     }
 
-    /** 'diurno' o 'nocturno', en minúsculas (en la base se guardan con mayúscula). */
+    /** Tipos de contrato que se pueden pedir u ofrecer. */
+    public const TIPOS = [
+        '24x24' => '24x24 (24 horas, relevo diario)',
+        'Diurno' => 'Diurno (07:00 a 19:00)',
+        'Nocturno' => 'Nocturno (19:00 a 07:00)',
+    ];
+
+    /** Cada cuántas horas hay relevo: 24 en los turnos 24x24, 12 en los demás. */
+    public function horasPorTurno(): int
+    {
+        return $this->tipoNormalizado() === '24x24' ? 24 : 12;
+    }
+
+    /** 'diurno', 'nocturno' o '24x24', en minúsculas (en la base se guardan con mayúscula). */
     public function tipoNormalizado(): string
     {
         return mb_strtolower((string) $this->type);

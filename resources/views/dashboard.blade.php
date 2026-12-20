@@ -40,6 +40,7 @@
             @endif
 
             @if ($resumen)
+                <div class="px-4 sm:px-0">@include('admin.turnos._tarjeta')</div>
                 <section class="mb-6 space-y-4 px-4 sm:px-0">
                     <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
                         @foreach ([
@@ -100,9 +101,17 @@
                                         <li>
                                             Zona: {{ $contract->zona->name }} -
                                             Vigilador: {{ $contract->vigilador->name ?? 'No asignado' }} -
-                                            Estado: {{ $contract->is_working ? 'Trabajando' : 'Inactivo' }}
+                                            Estado: {{ $contract->is_working ? 'En la zona' : 'Fuera de la zona' }}
                                         </li>
                                     @endforeach
+                                    @if ($zona->turnoAbierto)
+                                        <p class="mt-2 text-sm text-gray-300">
+                                            En la zona ahora: {{ $zona->turnoAbierto->vigilador?->name }}, desde las {{ $zona->turnoAbierto->inicio_en->setTimezone(config('cuidapp.zona_horaria'))->format('H:i') }}.
+                                            @if ($zona->turnoAbierto->minutosDeRetraso() > 0)
+                                                <span class="text-red-300">El relevo lleva {{ $zona->turnoAbierto->minutosDeRetraso() }} min de retraso.</span>
+                                            @endif
+                                        </p>
+                                    @endif
                                 </ul>
                             @endif
                         @else
@@ -139,15 +148,14 @@
                                         {{ $contract->zona->name }} (Turno: {{ $contract->type }})
                                         desde {{ $contract->start_date ? \Carbon\Carbon::parse($contract->start_date)->toDateString() : 'sin fecha' }}
                                         hasta {{ $contract->end_date ? \Carbon\Carbon::parse($contract->end_date)->toDateString() : 'sin fecha' }}
-                                        <form action="{{ route('vigilador.toggle-working', $contract->id) }}" method="POST" class="inline ml-4">
-                                            @csrf
-                                            <label class="relative inline-flex items-center cursor-pointer">
-                                                <input type="checkbox" name="is_working" value="1" {{ $contract->is_working ? 'checked' : '' }} onchange="if(confirm('¿Cambiar estado?')) this.form.submit();" class="sr-only peer">
-                                                <div class="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:bg-blue-600 transition-colors duration-300"></div>
-                                                <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 peer-checked:translate-x-5 transition-transform duration-300"></div>
-                                            </label>
-                                            <span class="ml-2 text-gray-200">{{ $contract->is_working ? 'En la zona' : 'No en la zona' }}</span>
-                                        </form>
+                                        @php $enZona = $contract->is_working; @endphp
+                                        <a href="{{ route('mi-turno') }}" class="ml-4 inline-flex items-center gap-2" title="La entrada y el relevo se marcan en Mi turno">
+                                            <span class="relative inline-flex h-6 w-11 items-center rounded-full {{ $enZona ? 'bg-green-600' : 'bg-gray-600' }}" aria-hidden="true">
+                                                <span class="absolute left-0.5 h-5 w-5 rounded-full bg-white transition-transform {{ $enZona ? 'translate-x-5' : '' }}"></span>
+                                            </span>
+                                            <span class="text-gray-200">{{ $enZona ? 'En la zona' : 'No en la zona' }}</span>
+                                        </a>
+                                        <span class="ml-2 text-xs text-gray-400">{{ $enZona ? 'Termina con tu relevo.' : 'Marca tu entrada en Mi turno.' }}</span>
                                     </li>
                                 @endforeach
                             </ul>

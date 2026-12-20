@@ -5,11 +5,14 @@ namespace Database\Seeders;
 use App\Models\Contrato;
 use App\Models\Incidente;
 use App\Models\PuntoControl;
+use App\Models\Relevo;
 use App\Models\Rondin;
+use App\Models\Turno;
 use App\Models\User;
 use App\Models\Zona;
 use App\Services\Rondines\EstampadorFotos;
 use App\Services\Rondines\LineasFranja;
+use App\Services\Turnos\ControlDeTurnos;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -40,45 +43,39 @@ class DemoRondinesSeeder extends Seeder
         }
 
         $tz = config('cuidapp.zona_horaria');
-        $claves = ['admin' => Str::password(14, symbols: false), 'guardia' => Str::password(14, symbols: false)];
+        $claves = [
+            'admin' => Str::password(14, symbols: false),
+            'guardia' => Str::password(14, symbols: false),
+            'relevo' => Str::password(14, symbols: false),
+        ];
         $sufijo = Str::lower(Str::random(5));
 
         $admin = $this->usuario('Admin Demo', "admin-demo-{$sufijo}@cuidapp.test", $claves['admin'], 'admin');
-        $guardia = $this->usuario('Juan Pérez', "guardia-demo-{$sufijo}@cuidapp.test", $claves['guardia'], 'vigilador', [
-            'sobrenombre' => 'Juan P.',
-            'phone_verified' => true,
-            'contacto_emergencia_nombre' => 'Contacto de demostración',
-            'contacto_emergencia_telefono' => '5500000000',
-        ]);
+        $juan = $this->guardiaDemo('Juan Pérez', 'Juan P.', "guardia-demo-{$sufijo}@cuidapp.test", $claves['guardia']);
+        $pedro = $this->guardiaDemo('Pedro López', 'Pedro L.', "relevo-demo-{$sufijo}@cuidapp.test", $claves['relevo']);
         $dueno = $this->usuario('Dueño Demo', "dueno-demo-{$sufijo}@cuidapp.test", Str::password(20), 'user');
 
-        foreach (User::DOCUMENTOS_EXPEDIENTE as $tipo) {
-            $ruta = 'documents/demo/'.Str::slug($tipo).'-'.$sufijo.'.jpg';
-            Storage::disk('local')->put($ruta, $this->imagen(600, 400, 'Documento de demostración: '.$tipo, [40, 40, 60]));
-            $guardia->documents()->create(['file_path' => $ruta, 'type' => $tipo, 'verified' => true]);
-        }
-
         $zona = Zona::create(['name' => self::NOMBRE_PREDIO, 'user_id' => $dueno->id]);
-        $zona->forceFill(['es_demo' => true])->save();
+        $zona->forceFill(['es_demo' => true, 'hora_relevo' => '07:00'])->save();
 
         $inicio = CarbonImmutable::now($tz)->subDays(9)->startOfDay();
-        $contrato = Contrato::create([
+        $contratos = collect([$juan, $pedro])->map(fn (User $g) => Contrato::create([
             'zona_id' => $zona->id,
-            'vigilador_id' => $guardia->id,
+            'vigilador_id' => $g->id,
             'start_date' => $inicio,
             'end_date' => $inicio->addDays(60),
-            'type' => 'Nocturno',
+            'type' => '24x24',
             'status' => 'active',
-        ]);
+        ]));
 
         // Cuatro puntos separados ~70 m entre sí (un terreno de ejemplo en CDMX).
         $base = [19.42360, -99.16270];
-        $puntos = collect([
+        foreach ([
             ['Portón principal', 0, 0],
             ['Bodega', 0.00065, 0.00002],
             ['Barda poniente', 0.00062, -0.00068],
             ['Estacionamiento', -0.00002, -0.00070],
-        ])->map(function ($p) use ($zona, $base, $inicio) {
+        ] as $p) {
             $punto = $zona->puntosControl()->create([
                 'nombre' => $p[0],
                 'latitud' => $base[0] + $p[1],
@@ -88,38 +85,211 @@ class DemoRondinesSeeder extends Seeder
                 'activo' => true,
             ]);
             $punto->forceFill(['created_at' => $inicio])->save();
-
-            return $punto;
-        });
-
-        // Una semana de turnos nocturnos (19:00 a 07:00). Para que el reporte
-        // muestre cómo se ven los huecos, dos noches tienen un tramo sin rondín.
-        $total = 0;
-        $hoy = CarbonImmutable::now($tz);
-        for ($n = 8; $n >= 1; $n--) {
-            $noche = $hoy->subDays($n)->setTime(19, 0);
-            foreach ($puntos as $i => $punto) {
-                for ($t = $noche->addMinutes(10 + $i * 7); $t->lt($noche->addHours(12)); $t = $t->addMinutes(random_int(42, 57))) {
-                    $hueco = ($n === 5 && $i === 2 && $t->hour >= 1 && $t->hour < 4)
-                        || ($n === 2 && $t->hour >= 3 && $t->hour < 5);
-                    if ($hueco || $t->isFuture()) {
-                        continue;
-                    }
-                    $this->rondin($estampador, $zona, $contrato, $guardia, $punto, $t);
-                    $total++;
-                }
-            }
         }
 
-        $this->incidente($estampador, $zona, $contrato, $guardia, $puntos[1], $hoy->subDays(4)->setTime(2, 17),
-            'persona_sospechosa', 'Dos personas revisando la barda por fuera. Se retiraron al prender la luz.');
-        $this->incidente($estampador, $zona, $contrato, $guardia, $puntos[2], $hoy->subDays(2)->setTime(23, 41),
-            'dano', 'Foco del poste poniente fundido; se reportó al encargado.');
+        $r = $this->historial($estampador, $zona, [$juan, $pedro], $contratos->all());
 
-        $this->command?->info("Predio de demostración creado: {$puntos->count()} puntos, {$total} rondines y 2 incidentes.");
+        $this->command?->info("Predio de demostración creado: 4 puntos, 2 guardias 24x24, {$r['rondines']} rondines, {$r['relevos']} relevos y 2 incidentes.");
         $this->command?->line('Guarda estas contraseñas ahora; no se vuelven a mostrar:');
-        $this->command?->line("  Admin:   {$admin->email} / {$claves['admin']}");
-        $this->command?->line("  Guardia: {$guardia->email} / {$claves['guardia']}");
+        $this->command?->line("  Admin:          {$admin->email} / {$claves['admin']}");
+        $this->command?->line("  Guardia:        {$juan->email} / {$claves['guardia']}");
+        $this->command?->line("  Guardia relevo: {$pedro->email} / {$claves['relevo']}");
+    }
+
+    /**
+     * Para un predio de demostración que ya existe (creado antes de los
+     * turnos 24x24): agrega a Pedro López como guardia de relevo, pasa los
+     * dos contratos a 24x24 y rehace el historial del predio demo con turnos
+     * alternados, relevos y rondines. Solo toca el predio marcado como demo.
+     */
+    public function agregarRelevo(EstampadorFotos $estampador): void
+    {
+        $zona = Zona::where('name', self::NOMBRE_PREDIO)->where('es_demo', true)->first();
+        if (! $zona) {
+            $this->command?->warn('No existe el predio de demostración. Corre primero DemoRondinesSeeder.');
+
+            return;
+        }
+
+        $contratoJuan = Contrato::where('zona_id', $zona->id)->where('status', 'active')->with('vigilador')->orderBy('id')->first();
+        if (! $contratoJuan) {
+            $this->command?->warn('El predio de demostración no tiene un contrato activo. No se cambió nada.');
+
+            return;
+        }
+        if (Contrato::where('zona_id', $zona->id)->where('status', 'active')->count() >= 2) {
+            $this->command?->warn('El predio de demostración ya tiene guardia de relevo. No se cambió nada.');
+
+            return;
+        }
+
+        $clave = Str::password(14, symbols: false);
+        $email = 'relevo-demo-'.Str::lower(Str::random(5)).'@cuidapp.test';
+        $pedro = $this->guardiaDemo('Pedro López', 'Pedro L.', $email, $clave);
+
+        $contratoJuan->update(['type' => '24x24']);
+        $contratoPedro = Contrato::create([
+            'zona_id' => $zona->id,
+            'vigilador_id' => $pedro->id,
+            'start_date' => $contratoJuan->start_date,
+            'end_date' => $contratoJuan->end_date,
+            'type' => '24x24',
+            'status' => 'active',
+        ]);
+        $zona->forceFill(['hora_relevo' => '07:00'])->save();
+
+        // Borra el historial viejo del predio demo (y sus fotos) para rehacerlo
+        // con los dos guardias.
+        foreach ([Rondin::where('zona_id', $zona->id)->get(), Incidente::where('zona_id', $zona->id)->get()] as $filas) {
+            foreach ($filas as $fila) {
+                Storage::disk('local')->delete([$fila->foto_path, $fila->foto_original_path]);
+                $fila->delete();
+            }
+        }
+        Relevo::where('zona_id', $zona->id)->delete();
+        Turno::where('zona_id', $zona->id)->delete();
+
+        $r = $this->historial($estampador, $zona, [$contratoJuan->vigilador, $pedro], [$contratoJuan, $contratoPedro]);
+
+        $this->command?->info("Listo: {$pedro->name} es el guardia de relevo del predio demo. {$r['rondines']} rondines y {$r['relevos']} relevos de ejemplo.");
+        $this->command?->line('Guarda esta contraseña ahora; no se vuelve a mostrar:');
+        $this->command?->line("  Guardia relevo: {$pedro->email} / {$clave}");
+    }
+
+    /**
+     * Una semana de turnos 24x24 alternados, con relevo a las 07:00 (a veces
+     * tarde, a veces antes), rondines de cada guardia en su turno y dos
+     * incidentes. El turno de hoy queda abierto. Para que el reporte muestre
+     * cómo se ven los huecos, dos turnos tienen un tramo sin rondín.
+     *
+     * @param  array{0: User, 1: User}  $guardias
+     * @param  array{0: Contrato, 1: Contrato}  $contratos
+     * @return array{rondines: int, relevos: int}
+     */
+    private function historial(EstampadorFotos $estampador, Zona $zona, array $guardias, array $contratos): array
+    {
+        $tz = config('cuidapp.zona_horaria');
+        $ahora = CarbonImmutable::now($tz);
+        $puntos = $zona->puntosControl()->get();
+        $control = app(ControlDeTurnos::class);
+
+        // Minutos de diferencia de cada relevo (positivo = el que entra llegó tarde).
+        $diferencias = [0, 12, -5, 3, 0, 25, -2, 8, 0];
+
+        // Turnos que empiezan a las 07:00 de hace 8 días, hasta hoy.
+        $inicios = [];
+        for ($d = 8; $d >= 0; $d--) {
+            $programado = $ahora->subDays($d)->setTime(7, 0);
+            $real = $programado->addMinutes($d === 8 ? 0 : $diferencias[$d]);
+            if ($real->gt($ahora)) {
+                break;
+            }
+            $inicios[] = [$programado, $real];
+        }
+
+        $rondines = 0;
+        $relevos = 0;
+        $turnoAnterior = null;
+        foreach ($inicios as $k => [$programado, $real]) {
+            $g = $k % 2;
+            $guardia = $guardias[$g];
+            $contrato = $contratos[$g];
+            $fin = $inicios[$k + 1][1] ?? null;
+            $punto = $puntos->first();
+
+            $turno = new Turno;
+            $turno->forceFill([
+                'zona_id' => $zona->id,
+                'contrato_id' => $contrato->id,
+                'vigilador_id' => $guardia->id,
+                'inicio_en' => $real->utc(),
+                'relevo_programado_en' => $control->relevoProgramado($zona, 24, $real),
+                'fin_en' => $fin?->utc(),
+                'motivo_fin' => $fin ? 'relevo' : null,
+                'entrada_punto_id' => $punto->id,
+                'entrada_latitud' => $punto->latitud,
+                'entrada_longitud' => $punto->longitud,
+                'entrada_precision_m' => 10,
+            ])->save();
+
+            if ($turnoAnterior) {
+                (new Relevo)->forceFill([
+                    'zona_id' => $zona->id,
+                    'turno_saliente_id' => $turnoAnterior->id,
+                    'turno_entrante_id' => $turno->id,
+                    'contrato_entrante_id' => $contrato->id,
+                    'saliente_id' => $turnoAnterior->vigilador_id,
+                    'entrante_id' => $guardia->id,
+                    'programado_en' => $programado->utc(),
+                    'llegada_en' => $real->subMinutes(2)->utc(),
+                    'llegada_punto_id' => $punto->id,
+                    'llegada_latitud' => $punto->latitud,
+                    'llegada_longitud' => $punto->longitud,
+                    'llegada_precision_m' => 10,
+                    'entrega_en' => $k === 5 ? null : $real->utc(),
+                    'entrega_latitud' => $k === 5 ? null : $punto->latitud,
+                    'entrega_longitud' => $k === 5 ? null : $punto->longitud,
+                    'entrega_precision_m' => $k === 5 ? null : 12,
+                    'estado' => 'hecho',
+                    'confirmado_por_saliente' => $k !== 5,
+                    'realizado_en' => $real->utc(),
+                    'diferencia_min' => (int) $programado->diffInMinutes($real, false),
+                ])->save();
+                $relevos++;
+            }
+
+            // Rondines del turno en cada punto, cada 42 a 57 minutos.
+            $hasta = ($fin ?? $ahora)->min($ahora);
+            foreach ($puntos as $i => $p) {
+                for ($t = $real->addMinutes(10 + $i * 7); $t->lt($hasta); $t = $t->addMinutes(random_int(42, 57))) {
+                    $hueco = ($k === 3 && $i === 2 && $t->hour >= 1 && $t->hour < 4)
+                        || ($k === 6 && $t->hour >= 3 && $t->hour < 5);
+                    if ($hueco) {
+                        continue;
+                    }
+                    $this->rondin($estampador, $zona, $contrato, $guardia, $p, $t);
+                    $rondines++;
+                }
+            }
+
+            $turnoAnterior = $turno;
+        }
+
+        Contrato::whereIn('id', collect($contratos)->pluck('id'))->update(['is_working' => false]);
+        if ($turnoAnterior && $turnoAnterior->fin_en === null) {
+            Contrato::whereKey($turnoAnterior->contrato_id)->update(['is_working' => true]);
+        }
+
+        // Dos incidentes, del guardia que estaba de turno a esa hora.
+        foreach ([
+            [$ahora->subDays(4)->setTime(2, 17), 1, 'persona_sospechosa', 'Dos personas revisando la barda por fuera. Se retiraron al prender la luz.'],
+            [$ahora->subDays(2)->setTime(23, 41), 2, 'dano', 'Foco del poste poniente fundido; se reportó al encargado.'],
+        ] as [$cuando, $ip, $tipo, $nota]) {
+            $turno = Turno::where('zona_id', $zona->id)->where('inicio_en', '<=', $cuando->utc())
+                ->orderByDesc('inicio_en')->first();
+            $g = $turno && $turno->vigilador_id === $guardias[1]->id ? 1 : 0;
+            $this->incidente($estampador, $zona, $contratos[$g], $guardias[$g], $puntos->get($ip) ?? $puntos->first(), $cuando, $tipo, $nota);
+        }
+
+        return ['rondines' => $rondines, 'relevos' => $relevos];
+    }
+
+    private function guardiaDemo(string $nombre, string $sobrenombre, string $email, string $clave): User
+    {
+        $guardia = $this->usuario($nombre, $email, $clave, 'vigilador', [
+            'sobrenombre' => $sobrenombre,
+            'phone_verified' => true,
+            'contacto_emergencia_nombre' => 'Contacto de demostración',
+            'contacto_emergencia_telefono' => '5500000000',
+        ]);
+
+        foreach (User::DOCUMENTOS_EXPEDIENTE as $tipo) {
+            $ruta = 'documents/demo/'.Str::slug($tipo).'-'.Str::lower(Str::random(6)).'.jpg';
+            Storage::disk('local')->put($ruta, $this->imagen(600, 400, 'Documento de demostración: '.$tipo, [40, 40, 60]));
+            $guardia->documents()->create(['file_path' => $ruta, 'type' => $tipo, 'verified' => true]);
+        }
+
+        return $guardia;
     }
 
     private function usuario(string $nombre, string $email, string $clave, string $rol, array $extra = []): User

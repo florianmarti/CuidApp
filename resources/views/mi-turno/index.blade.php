@@ -46,6 +46,59 @@
                         <span class="text-sm font-normal text-gray-400">· turno {{ $z['contrato']->tipoNormalizado() }}</span>
                     </h3>
 
+                    @php
+                        $tz = config('cuidapp.zona_horaria');
+                        $hora = fn ($m) => $m?->copy()->setTimezone($tz)->format('H:i');
+                        $diaHora = fn ($m) => $m?->copy()->setTimezone($tz)->format('d/m').' a las '.$m?->copy()->setTimezone($tz)->format('H:i');
+                        $idsPuntos = collect($z['puntos'])->pluck('id')->implode(',');
+                    @endphp
+
+                    {{-- Turno: entrada, relevo y entrega. El guardia no puede cerrar su turno. --}}
+                    <div data-turno class="rounded-lg border p-4 {{ $z['enZona'] ? 'border-green-600 bg-green-950' : 'border-gray-700 bg-gray-800' }}">
+                        @if ($z['enZona'])
+                            <p class="text-sm font-semibold uppercase tracking-wide text-green-300">En la zona</p>
+                            <p class="mt-1 text-white">Desde las {{ $hora($z['abierto']->inicio_en) }}. Tu relevo es el {{ $diaHora($z['abierto']->relevo_programado_en) }}.</p>
+                            @if ($z['relevo'])
+                                <p class="mt-2 text-sm text-yellow-200">{{ $z['relevo']->entrante?->name }} llegó para el relevo a las {{ $hora($z['relevo']->llegada_en) }}. Toca Entregar turno estando en un punto.</p>
+                                <button type="button" data-turno-accion data-url="{{ route('mi-turno.entregar') }}" data-puntos="{{ $idsPuntos }}" data-texto="Entregar turno" disabled
+                                        class="mt-3 w-full rounded-lg bg-[#D71200] px-4 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-600">
+                                    Entregar turno
+                                </button>
+                                <p class="mt-1 text-center text-xs text-gray-400">Si no lo tocas en {{ $minutosParaEntregar }} minutos, el cambio se hace solo y se avisa al administrador.</p>
+                            @else
+                                <p class="mt-2 text-sm text-gray-300">No puedes cerrar tu turno: termina cuando tu relevo llegue y le entregues.</p>
+                            @endif
+                        @elseif ($z['relevo'] && (int) $z['relevo']->entrante_id === (int) auth()->id())
+                            <p class="text-sm font-semibold uppercase tracking-wide text-yellow-300">Esperando la entrega</p>
+                            <p class="mt-1 text-white">Marcaste tu llegada a las {{ $hora($z['relevo']->llegada_en) }}. Pídele a {{ $z['abierto']->vigilador?->name }} que toque Entregar turno.</p>
+                            <p class="mt-1 text-xs text-gray-400">Si no lo hace en {{ $minutosParaEntregar }} minutos, el cambio se hace solo.</p>
+                        @elseif ($z['abierto'])
+                            <p class="text-sm font-semibold uppercase tracking-wide text-gray-400">Relevo</p>
+                            <p class="mt-1 text-white">{{ $z['abierto']->vigilador?->name }} está en la zona. El relevo es el {{ $diaHora($z['abierto']->relevo_programado_en) }}.</p>
+                            @if ($z['relevo'])
+                                <p class="mt-2 text-sm text-gray-300">Otro guardia ya marcó su llegada para este relevo.</p>
+                            @else
+                                <button type="button" data-turno-accion data-url="{{ $z['urlLlegada'] }}" data-puntos="{{ $idsPuntos }}" data-texto="Llegué para el relevo" disabled
+                                        class="mt-3 w-full rounded-lg bg-[#004AAD] px-4 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-600">
+                                    Llegué para el relevo
+                                </button>
+                                <p class="mt-1 text-center text-xs text-gray-400">Se activa cuando estás en un punto del predio. Si llegas tarde, la diferencia queda registrada.</p>
+                            @endif
+                        @else
+                            <p class="text-sm font-semibold uppercase tracking-wide text-gray-400">Fuera de la zona</p>
+                            <p class="mt-1 text-white">Nadie está en el predio ahora. Marca tu entrada estando en un punto.</p>
+                            <button type="button" data-turno-accion data-url="{{ $z['urlLlegada'] }}" data-puntos="{{ $idsPuntos }}" data-texto="Marcar entrada" disabled
+                                    class="mt-3 w-full rounded-lg bg-[#004AAD] px-4 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-600">
+                                Marcar entrada
+                            </button>
+                        @endif
+                        <p data-mensaje hidden class="mt-2 rounded p-2 text-sm data-[tipo=ok]:bg-green-900 data-[tipo=error]:bg-red-900"></p>
+                    </div>
+
+                    @unless ($z['enZona'])
+                        <p class="text-sm text-gray-400">Los rondines se activan cuando estás en la zona (después de tu entrada o del relevo).</p>
+                    @endunless
+
                     @forelse ($z['puntos'] as $p)
                         <article data-punto-id="{{ $p['id'] }}" data-dentro="0"
                                  class="rounded-lg border border-gray-700 bg-gray-800 p-4 data-[dentro=1]:border-green-500">
@@ -61,7 +114,7 @@
                             <form method="POST" action="{{ $p['url'] }}" enctype="multipart/form-data" class="mt-3">
                                 @csrf
                                 <input type="file" name="foto" accept="image/*" capture="environment" class="hidden">
-                                <button type="button" data-registrar disabled
+                                <button type="button" data-registrar disabled data-bloqueado="{{ $z['enZona'] ? '0' : '1' }}"
                                         class="w-full rounded-lg bg-green-600 px-4 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-600">
                                     Registrar rondín
                                 </button>

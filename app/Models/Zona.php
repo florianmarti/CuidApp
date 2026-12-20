@@ -9,7 +9,7 @@ class Zona extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'user_id'];
+    protected $fillable = ['name', 'user_id', 'hora_relevo'];
 
     protected $casts = ['es_demo' => 'boolean'];
 
@@ -36,5 +36,27 @@ class Zona extends Model
     public function incidentes()
     {
         return $this->hasMany(Incidente::class);
+    }
+
+    public function turnos()
+    {
+        return $this->hasMany(Turno::class);
+    }
+
+    /** El turno abierto del predio (quién está en la zona ahora), si hay. */
+    public function turnoAbierto()
+    {
+        return $this->hasOne(Turno::class)->whereNull('fin_en')->latestOfMany('inicio_en');
+    }
+
+    public function relevos()
+    {
+        return $this->hasMany(Relevo::class);
+    }
+
+    /** Hora del relevo diario, "HH:MM" (por defecto 07:00). */
+    public function horaRelevo(): string
+    {
+        return preg_match('/^\d{2}:\d{2}$/', (string) $this->hora_relevo) ? $this->hora_relevo : '07:00';
     }
 }

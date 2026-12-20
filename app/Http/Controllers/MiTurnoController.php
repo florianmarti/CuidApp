@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Incidente;
 use App\Models\PuntoControl;
+use App\Models\Relevo;
 use App\Models\Rondin;
+use App\Models\Turno;
 use App\Services\Rondines\RegistradorIncidentes;
 use App\Services\Rondines\RegistradorRondines;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Pantalla "Mi turno" del vigilador y los dos envíos que hace desde ahí:
@@ -38,9 +41,19 @@ class MiTurnoController extends Controller
                 ->groupBy('punto_control_id')
                 ->pluck('ultimo', 'punto_control_id');
 
+            // Quién está en la zona ahora y si hay un relevo en curso.
+            $abierto = Turno::abiertos()->where('zona_id', $contrato->zona_id)->with('vigilador')->first();
+            $relevo = $abierto
+                ? Relevo::esperando()->where('turno_saliente_id', $abierto->id)->with('entrante')->first()
+                : null;
+
             return [
                 'contrato' => $contrato,
                 'zona' => $contrato->zona,
+                'abierto' => $abierto,
+                'enZona' => $abierto && (int) $abierto->vigilador_id === (int) $user->id,
+                'relevo' => $relevo,
+                'urlLlegada' => route('mi-turno.llegada', $contrato),
                 'puntos' => $puntos->map(fn (PuntoControl $p) => [
                     'id' => $p->id,
                     'nombre' => $p->nombre,
@@ -62,12 +75,24 @@ class MiTurnoController extends Controller
             'zonas' => $zonas,
             'tiposIncidente' => Incidente::TIPOS,
             'precisionMax' => (int) config('cuidapp.rondines.precision_max_m'),
+            'minutosParaEntregar' => (int) config('cuidapp.turnos.minutos_para_entregar'),
         ]);
     }
 
     public function storeRondin(Request $request, PuntoControl $punto, RegistradorRondines $registrador): JsonResponse|RedirectResponse
     {
         Gate::authorize('registrarRondin', $punto);
+
+        // Los rondines solo cuentan con el turno abierto en ese predio.
+        $enTurno = Turno::abiertos()
+            ->where('vigilador_id', $request->user()->id)
+            ->where('zona_id', $punto->zona_id)
+            ->exists();
+        if (! $enTurno) {
+            throw ValidationException::withMessages([
+                'turno' => 'Primero marca tu entrada (o tu llegada para el relevo) en Mi turno.',
+            ]);
+        }
 
         $datos = $request->validate($this->reglasUbicacion(obligatoria: true) + [
             'foto' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:8192'],

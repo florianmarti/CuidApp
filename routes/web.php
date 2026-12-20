@@ -10,6 +10,8 @@ use App\Http\Controllers\ReportePublicoController;
 use App\Http\Controllers\SolicitudDemoController;
 use App\Http\Controllers\Admin\PuntoControlController;
 use App\Http\Controllers\Admin\ReporteController;
+use App\Http\Controllers\Admin\TurnosController;
+use App\Http\Controllers\TurnoController;
 use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
@@ -82,6 +84,12 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'not.inactive'])->group(fun
         ->middleware('throttle:rondines')->name('mi-turno.rondines.store');
     Route::post('/mi-turno/incidentes', [MiTurnoController::class, 'storeIncidente'])
         ->middleware('throttle:rondines')->name('mi-turno.incidentes.store');
+
+    // Turno y relevo: entrada (o llegada para el relevo) y entrega del turno.
+    Route::post('/mi-turno/contratos/{contrato}/llegada', [TurnoController::class, 'llegada'])
+        ->middleware('throttle:rondines')->name('mi-turno.llegada');
+    Route::post('/mi-turno/entregar', [TurnoController::class, 'entregar'])
+        ->middleware('throttle:rondines')->name('mi-turno.entregar');
 });
 
 // Rutas para administradores (requiere rol 'admin')
@@ -116,6 +124,11 @@ Route::middleware(['auth', 'EnsureEmailIsConfirmed', 'admin'])->group(function (
 
     Route::get('/admin/solicitudes', [SolicitudDemoController::class, 'index'])->name('admin.solicitudes.index');
     Route::post('/admin/solicitudes/{solicitud}/atendida', [SolicitudDemoController::class, 'atender'])->name('admin.solicitudes.atender');
+
+    Route::get('/admin/turnos/ahora', [TurnosController::class, 'ahora'])->name('admin.turnos.ahora');
+    Route::get('/admin/relevos', [TurnosController::class, 'relevos'])->name('admin.relevos');
+    Route::post('/admin/turnos/{turno}/cerrar', [TurnosController::class, 'cerrar'])->name('admin.turnos.cerrar');
+    Route::patch('/admin/predios/{zona}/hora-relevo', [TurnosController::class, 'horaRelevo'])->name('admin.predios.hora-relevo');
 
     Route::get('/admin/reportes', [ReporteController::class, 'index'])->name('admin.reportes.index');
     Route::get('/admin/reportes/pdf', [ReporteController::class, 'pdf'])->name('admin.reportes.pdf');

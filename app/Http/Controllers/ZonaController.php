@@ -104,11 +104,16 @@ class ZonaController extends Controller
         }
 
         $request->validate([
-            'type' => ['required', 'in:Diurno,Nocturno'],
+            'type' => ['required', 'in:24x24,Diurno,Nocturno'],
         ]);
 
-        if ($zona->contratos()->whereIn('status', ['pending', 'offered', 'active'])->exists()) {
-            return redirect('/dashboard')->with('error', 'Tu zona ya tiene una solicitud pendiente o un vigilador activo asignado.');
+        // Un predio puede tener hasta dos guardias (los que se relevan), pero
+        // una sola solicitud en curso a la vez.
+        if ($zona->contratos()->whereIn('status', ['pending', 'offered'])->exists()) {
+            return redirect('/dashboard')->with('error', 'Tu zona ya tiene una solicitud pendiente.');
+        }
+        if ($zona->contratos()->where('status', 'active')->count() >= 2) {
+            return redirect('/dashboard')->with('error', 'Tu zona ya tiene sus dos guardias asignados.');
         }
 
         $contrato = Contrato::create([
@@ -165,7 +170,7 @@ class ZonaController extends Controller
     {
         $request->validate([
             'vigilador_id' => 'required|integer|exists:users,id',
-            'type' => 'required|string|in:Diurno,Nocturno',
+            'type' => 'required|string|in:24x24,Diurno,Nocturno',
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'required|date|after:start_date',
         ]);
@@ -213,7 +218,7 @@ class ZonaController extends Controller
     {
         $request->validate([
             'vigilador_id' => 'required|integer|exists:users,id',
-            'type' => 'required|string|in:Diurno,Nocturno',
+            'type' => 'required|string|in:24x24,Diurno,Nocturno',
         ]);
 
         $vigilador = User::findOrFail($request->input('vigilador_id'));
@@ -346,25 +351,10 @@ class ZonaController extends Controller
     {
         Gate::authorize('toggleWorking', $contrato);
 
-        $vigilador = Auth::user();
-        $contrato->is_working = ! $contrato->is_working;
-        $contrato->save();
-
-        $zonaNombre = $contrato->zona?->name ?? 'tu zona';
-        $message = $contrato->is_working
-            ? "El vigilador {$vigilador->name} marcó que empezó su turno en {$zonaNombre}."
-            : "El vigilador {$vigilador->name} marcó que terminó su turno en {$zonaNombre}.";
-
-        if ($contrato->zona?->user_id) {
-            Notification::create([
-                'user_id' => $contrato->zona->user_id,
-                'contrato_id' => $contrato->id,
-                'message' => $message,
-                'read' => false,
-            ]);
-        }
-
-        return redirect()->back()->with('status', 'Estado actualizado.');
+        // El switch ya no cambia nada: la entrada y el relevo se marcan en
+        // Mi turno, con la ubicación, y el guardia no puede cerrar su turno.
+        return redirect()->route('mi-turno')
+            ->with('status', 'La entrada y el relevo se marcan aquí, en Mi turno, estando en el predio.');
     }
 
     // Métodos relacionados con Selfies y Fotos de Perfil
@@ -619,6 +609,10 @@ public function approveDocument($documentId)
             'is_suspended' => false,
         ])->save();
 
+        if ($updated) {
+            app(\App\Services\Turnos\ControlDeTurnos::class)->cerrarTurnosDe($user, Auth::user(), 'Guardia dado de baja.');
+        }
+
         if (!$updated) {
             return redirect()->route('admin.vigiladores')->with('error', "Error al inactivar al vigilador {$user->name}.");
         }
@@ -672,6 +666,7 @@ public function approveDocument($documentId)
 
         // Suspendido no puede estar "en turno": su contrato sigue, pero sin trabajar.
         if ($newStatus) {
+            app(\App\Services\Turnos\ControlDeTurnos::class)->cerrarTurnosDe($user, $request->user(), 'Guardia suspendido.');
             Contrato::where('vigilador_id', $user->id)->where('is_working', true)->update(['is_working' => false]);
         }
 

@@ -22,6 +22,7 @@
                     <th class="px-4 py-3">Dueño</th>
                     <th class="px-4 py-3">Guardia</th>
                     <th class="px-4 py-3">Puntos activos</th>
+                    <th class="px-4 py-3">Hora de relevo</th>
                     <th class="px-4 py-3"></th>
                 </tr>
             </thead>
@@ -41,6 +42,15 @@
                         </td>
                         <td class="px-4 py-3">{{ $zona->puntos_activos }}</td>
                         <td class="px-4 py-3">
+                            <form method="POST" action="{{ route('admin.predios.hora-relevo', $zona) }}" class="flex items-center gap-2">
+                                @csrf
+                                @method('PATCH')
+                                <input type="time" name="hora_relevo" value="{{ $zona->horaRelevo() }}" required aria-label="Hora de relevo de {{ $zona->name }}"
+                                       class="rounded-md border-gray-600 bg-gray-900 px-2 py-1 text-sm text-gray-100">
+                                <button type="submit" class="rounded border border-gray-600 px-2 py-1 text-gray-200 hover:border-gray-400">Guardar</button>
+                            </form>
+                        </td>
+                        <td class="px-4 py-3">
                             <div class="flex flex-wrap justify-end gap-2">
                                 <a href="{{ route('admin.puntos.index', $zona) }}" class="whitespace-nowrap rounded bg-green-600 px-3 py-1 font-semibold text-white hover:bg-green-500">Agregar o editar puntos</a>
                                 <a href="{{ route('admin.offer', $zona) }}" class="whitespace-nowrap rounded border border-gray-600 px-3 py-1 text-gray-200 hover:border-gray-400">Asignar guardia</a>
@@ -49,7 +59,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="px-4 py-6 text-gray-400">Todavía no hay predios. Crea el primero abajo.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-6 text-gray-400">Todavía no hay predios. Crea el primero abajo.</td></tr>
                 @endforelse
             </tbody>
         </table>

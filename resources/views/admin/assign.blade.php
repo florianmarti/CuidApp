@@ -31,8 +31,9 @@
                             <x-input-label for="type" :value="__('Turno')" class="text-gray-200" />
                             <select id="type" name="type"
                                     class="mt-1 block w-full bg-gray-700 text-gray-200 border-gray-600 rounded-md" required>
-                                <option value="Diurno" {{ $contrato->type === 'Diurno' ? 'selected' : '' }}>Diurno (09:00am - 05:00pm)</option>
-                                <option value="Nocturno" {{ $contrato->type === 'Nocturno' ? 'selected' : '' }}>Nocturno (22:00h - 06:00h)</option>
+                                @foreach (\App\Models\Contrato::TIPOS as $valor => $etiqueta)
+                                    <option value="{{ $valor }}" @selected(old('type', $contrato->type) === $valor)>{{ $etiqueta }}</option>
+                                @endforeach
                             </select>
                             <x-input-error :messages="$errors->get('type')" class="mt-2 text-red-300" />
                         </div>
