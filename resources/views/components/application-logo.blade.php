@@ -1,5 +1,4 @@
-<!-- Logo modo claro -->
-<img src="{{ asset('images/cuidapp-logo-light.svg') }}" alt="CuidApp Logo Light" class="w-100 h-100 dark:hidden">
-
-<!-- Logo modo oscuro -->
-<img src="{{ asset('images/cuidapp-logo-dark.svg') }}" alt="CuidApp Logo Dark" class="w-100 h-100 hidden dark:block">
+{{-- El tamaño lo da quien usa el componente (p. ej. class="h-9 w-auto"). Sin clase, queda chico. --}}
+@php($clases = trim(preg_replace('/(^|\s)(block|hidden)(?=\s|$)/', ' ', $attributes->get('class', 'h-9 w-auto'))))
+<img src="{{ asset('images/cuidapp-logo-light.svg') }}" alt="CuidApp" class="{{ $clases }} max-w-full object-contain dark:hidden">
+<img src="{{ asset('images/cuidapp-logo-dark.svg') }}" alt="CuidApp" class="{{ $clases }} max-w-full object-contain hidden dark:block">
