@@ -65,6 +65,7 @@
                                         class="w-full rounded-lg bg-green-600 px-4 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-600">
                                     Registrar rondín
                                 </button>
+                                <p class="mt-1 text-center text-xs text-gray-400">Al tocarlo se abre la cámara: toma la foto del punto y listo.</p>
                             </form>
                             <p data-mensaje hidden class="mt-2 rounded p-2 text-sm data-[tipo=ok]:bg-green-900 data-[tipo=error]:bg-red-900"></p>
                         </article>
@@ -74,9 +75,16 @@
                 </section>
             @endforeach
 
-            <section class="rounded-lg border border-red-700 bg-gray-800 p-4">
-                <h3 class="text-lg font-semibold text-white">Reportar incidente</h3>
-                <p class="mt-1 text-sm text-gray-400">Le llega aviso al administrador. Si alguien está en peligro, primero llama al 911.</p>
+            {{-- Va aparte y cerrado: no es un paso del rondín, solo se usa si pasó algo. --}}
+            <details class="group rounded-lg border border-red-700 bg-gray-800 p-4" @if ($errors->has('foto') || $errors->has('tipo') || $errors->has('nota')) open @endif>
+                <summary class="flex cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2">
+                    <span>
+                        <span class="block text-lg font-semibold text-white">¿Pasó algo? Reportar incidente</span>
+                        <span class="block text-sm text-gray-400">Solo si hay un problema. Para el rondín no hace falta llenar nada aquí.</span>
+                    </span>
+                    <span class="text-gray-400 group-open:rotate-180" aria-hidden="true">▾</span>
+                </summary>
+                <p class="mt-3 text-sm text-gray-400">Le llega aviso al administrador. Si alguien está en peligro, primero llama al 911.</p>
 
                 <form id="form-incidente" method="POST" action="{{ route('mi-turno.incidentes.store') }}" enctype="multipart/form-data" class="mt-3 space-y-3">
                     @csrf
@@ -98,13 +106,14 @@
                     <textarea name="nota" rows="3" maxlength="1000" placeholder="¿Qué pasó? (opcional)"
                               class="w-full rounded-md border-gray-600 bg-gray-900 text-gray-100"></textarea>
                     <label class="block text-sm text-gray-300">
-                        Foto (obligatoria)
+                        Foto de lo que pasó (obligatoria para enviar el incidente)
+                        <span class="block text-xs text-gray-400">Por ejemplo: el daño, la puerta abierta o el vehículo sospechoso. Es otra foto, distinta a la del rondín.</span>
                         <input type="file" name="foto" accept="image/*" capture="environment" required class="mt-1 block w-full text-sm text-gray-300">
                     </label>
                     <button type="submit" class="w-full rounded-lg bg-red-600 px-4 py-3 font-semibold text-white">Enviar incidente</button>
                 </form>
                 <p id="mensaje-incidente" hidden class="mt-2 rounded p-2 text-sm data-[tipo=ok]:bg-green-900 data-[tipo=error]:bg-red-900"></p>
-            </section>
+            </details>
         @endif
     </div>
 </x-app-layout>

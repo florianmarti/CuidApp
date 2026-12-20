@@ -85,7 +85,7 @@ class MiTurnoController extends Controller
 
         $hora = $rondin->registrado_en->setTimezone(config('cuidapp.zona_horaria'))->format('H:i');
 
-        return $this->responder($request, "Rondín registrado en {$punto->nombre} a las {$hora}.", ['hora' => $hora]);
+        return $this->responder($request, "Rondín registrado en {$punto->nombre} a las {$hora}. Listo, no tienes que llenar nada más.", ['hora' => $hora]);
     }
 
     public function storeIncidente(Request $request, RegistradorIncidentes $registrador): JsonResponse|RedirectResponse
