@@ -4,6 +4,7 @@
     </x-slot>
 
     <div class="mx-auto max-w-5xl px-4 py-8">
+        <div class="overflow-x-auto">
         <table class="min-w-full rounded-lg bg-gray-800 text-sm">
             <thead>
                 <tr class="border-b border-gray-700 text-left">
@@ -29,5 +30,6 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 </x-app-layout>

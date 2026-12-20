@@ -12,7 +12,8 @@
     <div class="min-h-screen flex">
         <!-- Sidebar solo para administradores -->
         @if (auth()->check() && auth()->user()->role === 'admin')
-            <aside class="fixed top-0 left-0 w-64 h-full bg-gray-800 shadow-lg p-4">
+            {{-- En celular la barra lateral se oculta y sus enlaces pasan al menú (navigation.blade.php). --}}
+            <aside class="fixed top-0 left-0 hidden h-full w-64 overflow-y-auto bg-gray-800 p-4 shadow-lg lg:block">
                 <h1 class="text-2xl font-bold text-white mb-6">{{ config('app.name', 'Cuidapp') }}</h1>
                 <nav>
                     <a href="{{ route('admin.dashboard') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.dashboard') ? 'bg-gray-700' : '' }}">Dashboard</a>
@@ -24,9 +25,9 @@
                     <a href="{{ route('admin.reportes.index') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.reportes.*') ? 'bg-gray-700' : '' }}">Reportes</a>
                 </nav>
             </aside>
-            <div class="flex-1 ml-64">
+            <div class="min-w-0 flex-1 lg:ml-64">
         @else
-            <div class="flex-1">
+            <div class="min-w-0 flex-1">
         @endif
 
         @include('layouts.navigation')

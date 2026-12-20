@@ -66,6 +66,7 @@
                     @if ($zonas->isEmpty())
                         <p>No hay zonas disponibles para asignar.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -89,6 +90,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -102,6 +104,7 @@
         @if ($activeContratos->isEmpty())
             <p>No hay contratos activos actualmente.</p>
         @else
+            <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-700">
                 <thead>
                     <tr>
@@ -123,6 +126,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         @endif
     </div>
 </div>

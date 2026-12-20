@@ -19,6 +19,7 @@
             @endif
 
             <h3 class="text-lg font-semibold mb-4">Vigiladores Registrados</h3>
+            <div class="overflow-x-auto">
             <table class="min-w-full bg-white dark:bg-gray-800 rounded-lg shadow-sm">
                 <thead>
                     <tr class="text-left border-b dark:border-gray-700">
@@ -84,6 +85,7 @@
                     @endforelse
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 </x-app-layout>
