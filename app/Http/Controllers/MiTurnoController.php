@@ -44,7 +44,7 @@ class MiTurnoController extends Controller
             // Quién está en la zona ahora y si hay un relevo en curso.
             $abierto = Turno::abiertos()->where('zona_id', $contrato->zona_id)->with('vigilador')->first();
             $relevo = $abierto
-                ? Relevo::esperando()->where('turno_saliente_id', $abierto->id)->with('entrante')->first()
+                ? Relevo::enCurso()->where('turno_saliente_id', $abierto->id)->with('entrante', 'saliente')->first()
                 : null;
 
             return [
@@ -75,7 +75,7 @@ class MiTurnoController extends Controller
             'zonas' => $zonas,
             'tiposIncidente' => Incidente::TIPOS,
             'precisionMax' => (int) config('cuidapp.rondines.precision_max_m'),
-            'minutosParaEntregar' => (int) config('cuidapp.turnos.minutos_para_entregar'),
+            'minutosSinReporte' => (int) config('cuidapp.turnos.minutos_sin_reporte'),
         ]);
     }
 

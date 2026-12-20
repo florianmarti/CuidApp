@@ -50,10 +50,12 @@ return [
     | Turnos y relevos.
     */
     'turnos' => [
-        // Minutos que tiene el saliente para confirmar "Entregar turno"
-        // después de que el entrante marca su llegada. Pasado ese tiempo el
-        // relevo se hace igual y se avisa al admin.
-        'minutos_para_entregar' => 15,
+        // Minutos después de la llegada del relevo sin reporte de entrega:
+        // se avisa al admin y el que entra puede pedir recibir sin reporte.
+        'minutos_sin_reporte' => 15,
+        // Un relevo hecho más de estos minutos antes de la hora queda "fuera
+        // de horario" y no cuenta en el balance (salvo que el admin lo valide).
+        'minutos_fuera_de_horario' => 120,
         // Avisos cuando el relevo no llega (minutos después de la hora).
         'aviso_retraso_1_min' => 15,
         'aviso_retraso_2_min' => 120,

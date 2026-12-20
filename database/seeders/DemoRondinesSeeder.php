@@ -172,6 +172,7 @@ class DemoRondinesSeeder extends Seeder
         $ahora = CarbonImmutable::now($tz);
         $puntos = $zona->puntosControl()->get();
         $control = app(ControlDeTurnos::class);
+        $admin = User::where('role', 'admin')->orderBy('id')->first();
 
         // Minutos de diferencia de cada relevo (positivo = el que entra llegó tarde).
         $diferencias = [0, 12, -5, 3, 0, 25, -2, 8, 0];
@@ -213,6 +214,10 @@ class DemoRondinesSeeder extends Seeder
             ])->save();
 
             if ($turnoAnterior) {
+                // Llega unos minutos antes de recibir: lee el reporte y acepta.
+                $llegada = $real->subMinutes(6);
+                $sinReporte = $k === 5; // el que salía se quedó sin batería: autorizó el admin
+                $novedades = [3 => 'Foco del poste poniente fundido.', 7 => 'Portón de la bodega forzado; ya se aseguró con cadena.'][$k] ?? null;
                 (new Relevo)->forceFill([
                     'zona_id' => $zona->id,
                     'turno_saliente_id' => $turnoAnterior->id,
@@ -221,19 +226,27 @@ class DemoRondinesSeeder extends Seeder
                     'saliente_id' => $turnoAnterior->vigilador_id,
                     'entrante_id' => $guardia->id,
                     'programado_en' => $programado->utc(),
-                    'llegada_en' => $real->subMinutes(2)->utc(),
+                    'llegada_en' => $llegada->utc(),
                     'llegada_punto_id' => $punto->id,
                     'llegada_latitud' => $punto->latitud,
                     'llegada_longitud' => $punto->longitud,
                     'llegada_precision_m' => 10,
-                    'entrega_en' => $k === 5 ? null : $real->utc(),
-                    'entrega_latitud' => $k === 5 ? null : $punto->latitud,
-                    'entrega_longitud' => $k === 5 ? null : $punto->longitud,
-                    'entrega_precision_m' => $k === 5 ? null : 12,
+                    'entrega_en' => $sinReporte ? null : $real->subMinutes(3)->utc(),
+                    'entrega_latitud' => $sinReporte ? null : $punto->latitud,
+                    'entrega_longitud' => $sinReporte ? null : $punto->longitud,
+                    'entrega_precision_m' => $sinReporte ? null : 12,
+                    'reporte_con_novedades' => $novedades !== null,
+                    'reporte_texto' => $sinReporte ? 'El guardia saliente no pudo entregar (sin batería). Predio sin novedades a la vista.' : $novedades,
+                    'reporte_por_id' => $sinReporte ? $guardia->id : $turnoAnterior->vigilador_id,
+                    'reporte_en' => $real->subMinutes(3)->utc(),
+                    'aceptado_en' => $sinReporte ? null : $real->utc(),
+                    'autorizado_por_id' => $sinReporte ? $admin?->id : null,
+                    'autorizado_en' => $sinReporte ? $real->utc() : null,
+                    'nota_admin' => $sinReporte ? 'Confirmado por teléfono con el guardia saliente.' : null,
                     'estado' => 'hecho',
-                    'confirmado_por_saliente' => $k !== 5,
+                    'confirmado_por_saliente' => ! $sinReporte,
                     'realizado_en' => $real->utc(),
-                    'diferencia_min' => (int) $programado->diffInMinutes($real, false),
+                    'diferencia_min' => (int) $programado->diffInMinutes($llegada, false),
                 ])->save();
                 $relevos++;
             }

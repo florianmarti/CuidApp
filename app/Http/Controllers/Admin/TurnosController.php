@@ -32,7 +32,7 @@ class TurnosController extends Controller
 
         $relevos = Relevo::hechos()
             ->whereBetween('realizado_en', [$mes->startOfMonth()->utc(), $mes->endOfMonth()->utc()])
-            ->with('zona', 'saliente', 'entrante')
+            ->with('zona', 'saliente', 'entrante', 'autorizadoPor', 'reportePor')
             ->orderByDesc('realizado_en')
             ->get();
 
@@ -60,6 +60,43 @@ class TurnosController extends Controller
         $turnos->cerrarPorAdmin($turno->load('zona', 'vigilador'), $request->user(), $datos['nota']);
 
         return back()->with('status', "Turno de {$turno->vigilador?->name} cerrado.");
+    }
+
+    public function autorizar(Request $request, Relevo $relevo, ControlDeTurnos $turnos)
+    {
+        $datos = $request->validate(
+            ['nota' => ['required', 'string', 'min:3', 'max:500']],
+            ['nota.required' => 'Escribe una nota para autorizar la entrega.']
+        );
+
+        if (! in_array($relevo->estado, ['rechazado', 'pide_autorizacion'], true)) {
+            return back()->with('error', 'Esa entrega ya no espera tu decisión.');
+        }
+
+        $turnos->autorizarEntrega($relevo->load('zona'), $request->user(), $datos['nota']);
+
+        return back()->with('status', 'Entrega autorizada.');
+    }
+
+    public function pedirReporte(Request $request, Relevo $relevo, ControlDeTurnos $turnos)
+    {
+        $datos = $request->validate(['nota' => ['nullable', 'string', 'max:500']]);
+
+        if ($relevo->estado !== 'rechazado') {
+            return back()->with('error', 'Esa entrega ya no espera tu decisión.');
+        }
+
+        $turnos->pedirOtroReporte($relevo->load('zona', 'turnoSaliente'), $request->user(), $datos['nota'] ?? null);
+
+        return back()->with('status', 'Le pediste otro reporte al guardia que sale.');
+    }
+
+    public function balance(Request $request, Relevo $relevo, ControlDeTurnos $turnos)
+    {
+        $cuenta = $request->boolean('cuenta');
+        $turnos->contarEnBalance($relevo, $cuenta);
+
+        return back()->with('status', $cuenta ? 'El relevo ya cuenta en el balance.' : 'El relevo ya no cuenta en el balance.');
     }
 
     public function horaRelevo(Request $request, Zona $zona)

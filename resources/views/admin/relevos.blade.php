@@ -67,7 +67,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-2 text-xs text-gray-400">A su favor: se quedó de más esperando a su relevo. En contra: llegó tarde a relevar.</p>
+                    <p class="mt-2 text-xs text-gray-400">A su favor: cubrió tiempo de más (esperó a su relevo o llegó antes a relevar). En contra: llegó tarde o se fue antes. Los relevos fuera de horario no cuentan, salvo que los valides.</p>
                 @endif
             </section>
 
@@ -86,7 +86,9 @@
                                     <th class="px-3 py-2">Tocaba</th>
                                     <th class="px-3 py-2">Se hizo</th>
                                     <th class="px-3 py-2">Diferencia</th>
-                                    <th class="px-3 py-2">Entrega</th>
+                                    <th class="px-3 py-2">Reporte</th>
+                                    <th class="px-3 py-2">Recibió</th>
+                                    <th class="px-3 py-2">Balance</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -98,7 +100,36 @@
                                         <td class="px-3 py-2">{{ $dh($r->programado_en) }}</td>
                                         <td class="px-3 py-2">{{ $dh($r->realizado_en) }}</td>
                                         <td class="px-3 py-2 {{ $r->diferencia_min > 0 ? 'text-red-300' : 'text-gray-200' }}">{{ $r->diferenciaTexto() }}</td>
-                                        <td class="px-3 py-2">{{ $r->confirmado_por_saliente ? 'Confirmada' : 'Sin confirmar' }}</td>
+                                        <td class="px-3 py-2">
+                                            @if ($r->reporte_con_novedades === null)
+                                                <span class="text-gray-400">Sin reporte</span>
+                                            @else
+                                                <span class="{{ $r->reporte_con_novedades ? 'text-yellow-300' : 'text-gray-200' }}">{{ $r->reporte_con_novedades ? 'Con novedades' : 'Sin novedades' }}</span>
+                                                @if ($r->reporte_texto)<span class="block max-w-xs truncate text-xs text-gray-400" title="{{ $r->reporte_texto }}">{{ $r->reporte_texto }}</span>@endif
+                                                @if ($r->reporte_foto_path)<a href="{{ route('relevos.foto', $r) }}" target="_blank" class="text-xs text-blue-300 underline">Foto</a>@endif
+                                                @if ($r->reporte_por_id && (int) $r->reporte_por_id !== (int) $r->saliente_id)<span class="block text-xs text-gray-400">Lo escribió quien entró</span>@endif
+                                            @endif
+                                        </td>
+                                        <td class="px-3 py-2">
+                                            @if ($r->autorizado_por_id)
+                                                Autorizó {{ $r->autorizadoPor?->name ?? 'el admin' }}
+                                                @if ($r->nota_admin)<span class="block text-xs text-gray-400">{{ $r->nota_admin }}</span>@endif
+                                            @elseif ($r->aceptado_en)
+                                                Aceptó {{ $dh($r->aceptado_en) }}
+                                            @else
+                                                <span class="text-gray-400">{{ $r->confirmado_por_saliente ? 'Confirmada' : 'Sin confirmar' }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-3 py-2">
+                                            @if ($r->fuera_de_horario)
+                                                <span class="block rounded bg-gray-700 px-2 text-xs text-gray-200">Fuera de horario</span>
+                                            @endif
+                                            <form method="POST" action="{{ route('admin.relevos.balance', $r) }}" class="mt-1">
+                                                @csrf
+                                                <input type="hidden" name="cuenta" value="{{ $r->cuenta_en_balance ? 0 : 1 }}">
+                                                <button type="submit" class="text-xs text-blue-300 underline">{{ $r->cuenta_en_balance ? 'No contar' : 'Contar en el balance' }}</button>
+                                            </form>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

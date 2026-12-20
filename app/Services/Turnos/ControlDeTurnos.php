@@ -9,8 +9,11 @@ use App\Models\Relevo;
 use App\Models\Turno;
 use App\Models\User;
 use App\Models\Zona;
+use App\Services\Rondines\FotoEvidencia;
+use App\Services\Rondines\LineasFranja;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,13 +24,17 @@ use Illuminate\Validation\ValidationException;
  *
  * - Primera entrada: si nadie está en la zona, el guardia entra estando
  *   cerca de un punto activo del predio.
- * - Relevo: el entrante toca "Llegué para el relevo" cerca de un punto y el
- *   saliente toca "Entregar turno" (también cerca). Si el saliente no confirma
- *   en 15 minutos, el relevo se hace igual y se avisa al admin.
+ * - Relevo: el que entra toca "Llegué para el relevo" cerca de un punto; el
+ *   que sale entrega su reporte de novedades; el que entra lo acepta (cerca
+ *   de un punto) y desde ese momento el predio es su responsabilidad.
+ * - Si no acepta, o si recibe sin reporte, decide el admin. No hay cambio
+ *   automático: mientras tanto el que sale sigue a cargo.
  * - El guardia nunca cierra su propio turno. Solo el relevo o el admin.
  */
 class ControlDeTurnos
 {
+    public function __construct(private FotoEvidencia $fotos) {}
+
     /**
      * El guardia toca "Marcar entrada" o "Llegué para el relevo".
      *
@@ -63,7 +70,7 @@ class ControlDeTurnos
             }
 
             // Alguien está en la zona: esto es un relevo.
-            $pendiente = Relevo::esperando()->where('turno_saliente_id', $abierto->id)->first();
+            $pendiente = Relevo::enCurso()->where('turno_saliente_id', $abierto->id)->first();
             if ($pendiente) {
                 throw ValidationException::withMessages([
                     'turno' => $pendiente->entrante_id === $guardia->id
@@ -85,62 +92,191 @@ class ControlDeTurnos
                 'llegada_latitud' => $latitud,
                 'llegada_longitud' => $longitud,
                 'llegada_precision_m' => (int) round($precision),
-                'estado' => 'esperando',
+                'estado' => 'esperando_reporte',
             ])->save();
 
-            $minutos = (int) config('cuidapp.turnos.minutos_para_entregar');
             Notification::create([
                 'user_id' => $abierto->vigilador_id,
                 'contrato_id' => $abierto->contrato_id,
-                'message' => "{$guardia->name} llegó para el relevo a las {$this->hora($ahora)}. Entra a Mi turno y toca Entregar turno.",
+                'message' => "{$guardia->name} llegó para el relevo a las {$this->hora($ahora)}. Entra a Mi turno, llena tu reporte de entrega y toca Entregar turno.",
                 'read' => false,
             ]);
 
             return [
                 'tipo' => 'llegada',
-                'mensaje' => "Llegada registrada a las {$this->hora($ahora)}. Pídele a {$abierto->vigilador->name} que toque Entregar turno. Si no lo hace en {$minutos} minutos, el cambio se hace solo.",
+                'mensaje' => "Llegada registrada a las {$this->hora($ahora)}. Espera el reporte de entrega de {$abierto->vigilador->name}; el turno pasa a ti cuando lo aceptes.",
             ];
         });
     }
 
     /**
-     * El saliente toca "Entregar turno", cerca de un punto, después de que
-     * el entrante marcó su llegada.
+     * El que sale entrega su reporte de novedades ("Entregar turno"), cerca
+     * de un punto, después de que el que entra marcó su llegada. El turno
+     * todavía no cambia: falta que el que entra lo acepte.
+     *
+     * @param  array{con_novedades: bool, texto: ?string, foto: ?UploadedFile}  $reporte
      */
-    public function entregarTurno(User $guardia, float $latitud, float $longitud, float $precision): string
+    public function entregarTurno(User $guardia, float $latitud, float $longitud, float $precision, array $reporte): string
     {
         $turno = Turno::abiertos()->where('vigilador_id', $guardia->id)->with('zona')->first();
         if (! $turno) {
             throw ValidationException::withMessages(['turno' => 'No tienes un turno abierto.']);
         }
 
-        $relevo = Relevo::esperando()->where('turno_saliente_id', $turno->id)->with('entrante')->first();
+        $relevo = Relevo::where('turno_saliente_id', $turno->id)->where('estado', 'esperando_reporte')->with('entrante')->first();
         if (! $relevo) {
-            throw ValidationException::withMessages(['turno' => 'Tu relevo todavía no marca su llegada. El turno se entrega cuando llegue.']);
+            $enCurso = Relevo::enCurso()->where('turno_saliente_id', $turno->id)->exists();
+            throw ValidationException::withMessages(['turno' => $enCurso
+                ? 'Ya entregaste tu reporte. Espera a que tu relevo lo acepte o a que decida el administrador.'
+                : 'Tu relevo todavía no marca su llegada. El turno se entrega cuando llegue.']);
         }
 
         $this->puntoCercano($turno->zona, $latitud, $longitud, $precision);
+        $this->guardarReporte($relevo, $guardia, $reporte);
 
-        $minutos = (int) config('cuidapp.turnos.minutos_para_entregar');
-        $aTiempo = $relevo->llegada_en->gte(now()->subMinutes($minutos));
+        $relevo->forceFill([
+            'estado' => 'esperando_aceptacion',
+            'entrega_en' => now(),
+            'entrega_latitud' => $latitud,
+            'entrega_longitud' => $longitud,
+            'entrega_precision_m' => (int) round($precision),
+        ])->save();
 
-        $this->completar($relevo, $aTiempo, $aTiempo ? now() : $relevo->llegada_en, $aTiempo ? [$latitud, $longitud, $precision] : null);
+        Notification::create([
+            'user_id' => $relevo->entrante_id,
+            'contrato_id' => $relevo->contrato_entrante_id,
+            'message' => "{$guardia->name} entregó su reporte ({$this->textoNovedades($relevo)}). Revísalo en Mi turno y acepta o rechaza la entrega.",
+            'read' => false,
+        ]);
 
-        return "Turno entregado a {$relevo->entrante->name}. Ya puedes retirarte.";
+        return "Reporte entregado. Sigues a cargo hasta que {$relevo->entrante->name} acepte la entrega.";
+    }
+
+    /** El que entra acepta la entrega, cerca de un punto: el turno pasa a él. */
+    public function aceptarEntrega(User $guardia, float $latitud, float $longitud, float $precision): string
+    {
+        $relevo = $this->relevoDelEntrante($guardia, ['esperando_aceptacion']);
+        $this->puntoCercano($relevo->zona, $latitud, $longitud, $precision);
+
+        $relevo->forceFill([
+            'aceptado_en' => now(),
+            'aceptacion_latitud' => $latitud,
+            'aceptacion_longitud' => $longitud,
+            'aceptacion_precision_m' => (int) round($precision),
+        ])->save();
+
+        $this->completar($relevo, now());
+
+        return 'Aceptaste la entrega a las '.$this->hora(now()).'. Desde ahora el predio está a tu cargo.';
+    }
+
+    /** El que entra no acepta la entrega: el que sale sigue a cargo y decide el admin. */
+    public function rechazarEntrega(User $guardia, string $motivo): string
+    {
+        $relevo = $this->relevoDelEntrante($guardia, ['esperando_aceptacion']);
+
+        $relevo->forceFill([
+            'estado' => 'rechazado',
+            'rechazo_motivo' => $motivo,
+            'rechazado_en' => now(),
+        ])->save();
+
+        $saliente = $relevo->saliente?->name ?? 'el guardia anterior';
+        $this->avisarAdminYDueno($relevo->zona, "{$guardia->name} no aceptó la entrega de {$saliente} en {$relevo->zona->name}. Motivo: {$motivo}. {$saliente} sigue a cargo hasta que el administrador decida.", $relevo->contrato_entrante_id);
+        Notification::create([
+            'user_id' => $relevo->saliente_id,
+            'contrato_id' => $relevo->turnoSaliente?->contrato_id,
+            'message' => "{$guardia->name} no aceptó tu entrega. Motivo: {$motivo}. Sigues a cargo hasta que el administrador decida.",
+            'read' => false,
+        ]);
+
+        return 'Rechazo enviado al administrador. '.$saliente.' sigue a cargo hasta que decida.';
     }
 
     /**
-     * Cierra el turno del saliente y abre el del entrante. La hora del
-     * relevo es la del segundo toque; si el saliente no confirmó, la de la
-     * llegada del entrante.
+     * El que sale no entregó reporte a tiempo (por ejemplo, sin batería). El
+     * que entra escribe su propio reporte y pide autorización al admin.
      *
-     * @param  array{0: float, 1: float, 2: float}|null  $entrega
+     * @param  array{con_novedades: bool, texto: ?string, foto: ?UploadedFile}  $reporte
      */
-    public function completar(Relevo $relevo, bool $confirmado, CarbonInterface $realizado, ?array $entrega = null): void
+    public function recibirSinReporte(User $guardia, float $latitud, float $longitud, float $precision, array $reporte): string
     {
-        DB::transaction(function () use ($relevo, $confirmado, $realizado, $entrega) {
+        $relevo = $this->relevoDelEntrante($guardia, ['esperando_reporte']);
+
+        $minutos = (int) config('cuidapp.turnos.minutos_sin_reporte');
+        if ($relevo->llegada_en->gt(now()->subMinutes($minutos))) {
+            throw ValidationException::withMessages(['turno' => "Espera al menos {$minutos} minutos desde tu llegada para recibir sin reporte."]);
+        }
+
+        $this->puntoCercano($relevo->zona, $latitud, $longitud, $precision);
+        $this->guardarReporte($relevo, $guardia, $reporte);
+        $relevo->forceFill([
+            'estado' => 'pide_autorizacion',
+            'aceptacion_latitud' => $latitud,
+            'aceptacion_longitud' => $longitud,
+            'aceptacion_precision_m' => (int) round($precision),
+        ])->save();
+
+        $saliente = $relevo->saliente?->name ?? 'el guardia anterior';
+        $this->avisarAdminYDueno($relevo->zona, "{$guardia->name} pide recibir {$relevo->zona->name} sin reporte de {$saliente} ({$this->textoNovedades($relevo)}). Autoriza la entrega en Turnos ahora. Mientras tanto {$saliente} sigue a cargo.", $relevo->contrato_entrante_id);
+
+        return 'Pediste autorización al administrador. El turno pasa a ti cuando la dé.';
+    }
+
+    /** El admin autoriza una entrega rechazada o sin reporte. */
+    public function autorizarEntrega(Relevo $relevo, User $admin, string $nota): void
+    {
+        abort_unless(in_array($relevo->estado, ['rechazado', 'pide_autorizacion'], true), 422);
+
+        $relevo->forceFill([
+            'autorizado_por_id' => $admin->id,
+            'autorizado_en' => now(),
+            'nota_admin' => $nota,
+        ])->save();
+
+        $this->completar($relevo, now());
+
+        foreach ([$relevo->entrante_id, $relevo->saliente_id] as $id) {
+            Notification::create([
+                'user_id' => $id,
+                'contrato_id' => $relevo->contrato_entrante_id,
+                'message' => "El administrador autorizó la entrega en {$relevo->zona->name}. Nota: {$nota}",
+                'read' => false,
+            ]);
+        }
+    }
+
+    /** El admin pide al que sale un nuevo reporte (tras un rechazo). */
+    public function pedirOtroReporte(Relevo $relevo, User $admin, ?string $nota): void
+    {
+        abort_unless($relevo->estado === 'rechazado', 422);
+
+        $relevo->forceFill(['estado' => 'esperando_reporte', 'nota_admin' => $nota])->save();
+
+        Notification::create([
+            'user_id' => $relevo->saliente_id,
+            'contrato_id' => $relevo->turnoSaliente?->contrato_id,
+            'message' => 'El administrador pide un nuevo reporte de entrega en '.$relevo->zona->name.'.'.($nota ? " Nota: {$nota}" : '').' Corrígelo en Mi turno y vuelve a entregar.',
+            'read' => false,
+        ]);
+    }
+
+    /** El admin decide si un relevo fuera de horario cuenta en el balance. */
+    public function contarEnBalance(Relevo $relevo, bool $cuenta): void
+    {
+        $relevo->forceFill(['cuenta_en_balance' => $cuenta])->save();
+    }
+
+    /**
+     * Cierra el turno del que sale y abre el del que entra. La hora del
+     * cambio es la aceptación (o la autorización del admin); el retraso se
+     * mide desde la llegada.
+     */
+    public function completar(Relevo $relevo, CarbonInterface $realizado): void
+    {
+        DB::transaction(function () use ($relevo, $realizado) {
             $relevo->refresh();
-            if ($relevo->estado !== 'esperando') {
+            if (! in_array($relevo->estado, Relevo::EN_CURSO, true)) {
                 return;
             }
 
@@ -163,33 +299,33 @@ class ControlDeTurnos
                 (float) $relevo->llegada_precision_m,
             );
 
-            $diferencia = (int) round($relevo->programado_en->diffInSeconds($realizado, false) / 60);
+            $diferencia = (int) round($relevo->programado_en->diffInSeconds($relevo->llegada_en, false) / 60);
+            $fuera = $diferencia < -(int) config('cuidapp.turnos.minutos_fuera_de_horario');
 
             $relevo->forceFill([
                 'estado' => 'hecho',
                 'turno_entrante_id' => $entrante->id,
-                'confirmado_por_saliente' => $confirmado,
-                'entrega_en' => $entrega ? $realizado : null,
-                'entrega_latitud' => $entrega[0] ?? null,
-                'entrega_longitud' => $entrega[1] ?? null,
-                'entrega_precision_m' => isset($entrega[2]) ? (int) round($entrega[2]) : null,
+                'confirmado_por_saliente' => (int) $relevo->reporte_por_id === (int) $relevo->saliente_id,
                 'realizado_en' => $realizado,
                 'diferencia_min' => $diferencia,
+                'fuera_de_horario' => $fuera,
+                'cuenta_en_balance' => ! $fuera,
             ])->save();
 
             $zona = $saliente->zona;
             $nombreEntrante = $entrante->vigilador?->name ?? 'El relevo';
             $nombreSaliente = $saliente->vigilador?->name ?? 'el guardia anterior';
-            $texto = "Relevo en {$zona->name}: {$nombreEntrante} relevó a {$nombreSaliente} a las {$this->hora($realizado)} ({$relevo->diferenciaTexto()}).";
-            if (! $confirmado) {
-                $texto .= " {$nombreSaliente} no tocó Entregar turno: el cambio se hizo solo con la llegada de {$nombreEntrante}.";
+            $como = $relevo->autorizado_por_id ? 'con autorización del administrador' : 'aceptó la entrega';
+            $texto = "Relevo en {$zona->name}: {$nombreEntrante} recibió de {$nombreSaliente} a las {$this->hora($realizado)} ({$como}; llegó {$relevo->diferenciaTexto()}; {$this->textoNovedades($relevo)}).";
+            if ($fuera) {
+                $texto .= ' Quedó fuera de horario y no cuenta en el balance.';
             }
             $this->avisarAdminYDueno($zona, $texto, $relevo->contrato_entrante_id);
 
             Notification::create([
                 'user_id' => $saliente->vigilador_id,
                 'contrato_id' => $saliente->contrato_id,
-                'message' => "Te relevó {$nombreEntrante} a las {$this->hora($realizado)}. Tu turno quedó cerrado.",
+                'message' => "{$nombreEntrante} recibió el turno a las {$this->hora($realizado)}. Tu turno quedó cerrado.",
                 'read' => false,
             ]);
         });
@@ -205,7 +341,7 @@ class ControlDeTurnos
             }
 
             $this->cerrarTurno($turno, now(), 'admin', $nota, $admin);
-            Relevo::esperando()->where('turno_saliente_id', $turno->id)->update(['estado' => 'cancelado', 'updated_at' => now()]);
+            Relevo::enCurso()->where('turno_saliente_id', $turno->id)->update(['estado' => 'cancelado', 'updated_at' => now()]);
 
             Notification::create([
                 'user_id' => $turno->vigilador_id,
@@ -232,19 +368,35 @@ class ControlDeTurnos
     }
 
     /**
-     * Lo que corre cada minuto: relevos sin confirmar y relevos que no llegan.
+     * Lo que corre cada minuto: avisa cuando el relevo llegó y no hay
+     * reporte, y cuando el relevo no llega. No cambia turnos por su cuenta.
      *
-     * @return array{relevos_sin_confirmar: int, avisos: int}
+     * @return array{sin_reporte: int, avisos: int}
      */
     public function revisar(): array
     {
-        $minutos = (int) config('cuidapp.turnos.minutos_para_entregar');
-        $sinConfirmar = 0;
+        $minutos = (int) config('cuidapp.turnos.minutos_sin_reporte');
+        $sinReporte = 0;
 
-        Relevo::esperando()->where('llegada_en', '<=', now()->subMinutes($minutos))->get()
-            ->each(function (Relevo $relevo) use (&$sinConfirmar) {
-                $this->completar($relevo, false, $relevo->llegada_en);
-                $sinConfirmar++;
+        Relevo::where('estado', 'esperando_reporte')
+            ->whereNull('aviso_sin_reporte_en')
+            ->where('llegada_en', '<=', now()->subMinutes($minutos))
+            ->with('zona', 'saliente', 'entrante')
+            ->get()
+            ->each(function (Relevo $relevo) use (&$sinReporte) {
+                $this->avisarAdminYDueno(
+                    $relevo->zona,
+                    "{$relevo->entrante?->name} llegó a {$relevo->zona->name} a las {$this->hora($relevo->llegada_en)} y {$relevo->saliente?->name} no ha entregado su reporte. {$relevo->saliente?->name} sigue a cargo.",
+                    $relevo->contrato_entrante_id,
+                );
+                Notification::create([
+                    'user_id' => $relevo->entrante_id,
+                    'contrato_id' => $relevo->contrato_entrante_id,
+                    'message' => 'Si '.$relevo->saliente?->name.' no puede entregar, en Mi turno puedes recibir sin su reporte y pedir autorización al administrador.',
+                    'read' => false,
+                ]);
+                $relevo->forceFill(['aviso_sin_reporte_en' => now()])->save();
+                $sinReporte++;
             });
 
         $avisos = 0;
@@ -257,7 +409,7 @@ class ControlDeTurnos
             Turno::abiertos()
                 ->whereNull($columna)
                 ->where('relevo_programado_en', '<=', now()->subMinutes($min))
-                ->whereDoesntHave('relevoEsperando')
+                ->whereDoesntHave('relevoEnCurso')
                 ->with('zona', 'vigilador')
                 ->get()
                 ->each(function (Turno $turno) use ($columna, &$avisos) {
@@ -276,7 +428,7 @@ class ControlDeTurnos
                 });
         }
 
-        return ['relevos_sin_confirmar' => $sinConfirmar, 'avisos' => $avisos];
+        return ['sin_reporte' => $sinReporte, 'avisos' => $avisos];
     }
 
     /**
@@ -312,6 +464,7 @@ class ControlDeTurnos
         $fin = $inicio->endOfMonth();
 
         $relevos = Relevo::hechos()
+            ->where('cuenta_en_balance', true)
             ->whereBetween('realizado_en', [$inicio->utc(), $fin->utc()])
             ->get();
 
@@ -371,6 +524,57 @@ class ControlDeTurnos
         }
 
         return [$punto, $distancia];
+    }
+
+    /** El relevo en curso en el que este guardia es el que entra, en uno de esos estados. */
+    private function relevoDelEntrante(User $guardia, array $estados): Relevo
+    {
+        $relevo = Relevo::where('entrante_id', $guardia->id)->whereIn('estado', $estados)
+            ->with('zona', 'saliente', 'turnoSaliente')->latest('id')->first();
+
+        if (! $relevo) {
+            throw ValidationException::withMessages(['turno' => 'No tienes una entrega pendiente.']);
+        }
+
+        return $relevo;
+    }
+
+    /** @param  array{con_novedades: bool, texto: ?string, foto: ?UploadedFile}  $reporte */
+    private function guardarReporte(Relevo $relevo, User $autor, array $reporte): void
+    {
+        $texto = trim((string) ($reporte['texto'] ?? ''));
+        if ($reporte['con_novedades'] && mb_strlen($texto) < 3) {
+            throw ValidationException::withMessages(['texto' => 'Escribe cuáles son las novedades.']);
+        }
+
+        $rutas = null;
+        if ($reporte['foto'] ?? null) {
+            $lugar = $relevo->zona->name.' · Reporte de entrega';
+            $rutas = $this->fotos->guardar(
+                $reporte['foto'],
+                'relevos/zona-'.$relevo->zona_id,
+                LineasFranja::para($autor, now(), null, null, null, $lugar),
+            );
+        }
+
+        // Un reporte nuevo (por ejemplo, tras un rechazo) reemplaza al anterior, foto incluida.
+        if ($relevo->reporte_foto_path) {
+            $this->fotos->borrar(array_filter([$relevo->reporte_foto_path, $relevo->reporte_foto_original_path]));
+        }
+
+        $relevo->forceFill([
+            'reporte_con_novedades' => (bool) $reporte['con_novedades'],
+            'reporte_texto' => $texto !== '' ? $texto : null,
+            'reporte_foto_path' => $rutas['estampada'] ?? null,
+            'reporte_foto_original_path' => $rutas['original'] ?? null,
+            'reporte_por_id' => $autor->id,
+            'reporte_en' => now(),
+        ]);
+    }
+
+    private function textoNovedades(Relevo $relevo): string
+    {
+        return $relevo->reporte_con_novedades ? 'con novedades' : 'sin novedades';
     }
 
     private function abrirTurno(Contrato $contrato, CarbonInterface $inicio, ?PuntoControl $punto, float $latitud, float $longitud, float $precision): Turno
