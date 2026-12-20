@@ -9,6 +9,9 @@ return [
     // Correo al que escriben vecinos y vigiladores cuando su cuenta tiene un problema.
     'contact_email' => env('CUIDAPP_CONTACT_EMAIL'),
 
+    // WhatsApp de ventas de la portada (solo dígitos, con 52). Vacío = sin botón.
+    'whatsapp_ventas' => env('CUIDAPP_WHATSAPP_VENTAS', '525578501972'),
+
     // Nombre de la empresa de seguridad que aparece en el encabezado del reporte.
     'empresa_nombre' => env('CUIDAPP_EMPRESA_NOMBRE', 'CuidApp Seguridad'),
 

@@ -9,6 +9,7 @@
         ['admin.vigiladores', 'admin.vigiladores', 'Vigiladores'],
         ['admin.puntos.zonas', 'admin.puntos.*', 'Puntos de control'],
         ['admin.reportes.index', 'admin.reportes.*', 'Reportes'],
+        ['admin.solicitudes.index', 'admin.solicitudes.*', 'Solicitudes de demo'],
     ];
 @endphp
 <nav x-data="{ open: false }" class="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
