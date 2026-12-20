@@ -19,6 +19,8 @@
                 </div>
             @endif
 
+            @include('admin.turnos._tarjeta')
+
             <!-- Accesos Rápidos -->
             <div class="bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6 text-gray-100">

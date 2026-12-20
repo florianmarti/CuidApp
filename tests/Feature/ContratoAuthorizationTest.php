@@ -100,7 +100,7 @@ class ContratoAuthorizationTest extends TestCase
         $this->actingAs($vigilador)->post(route('vigilador.accept', $contrato))->assertForbidden();
     }
 
-    public function test_only_the_assigned_vigilador_can_toggle_working(): void
+    public function test_the_old_switch_only_sends_the_assigned_vigilador_to_mi_turno(): void
     {
         $vigilador = User::factory()->vigilador()->create();
         $contrato = $this->offeredContract($vigilador, ['status' => 'active']);
@@ -109,12 +109,10 @@ class ContratoAuthorizationTest extends TestCase
             ->post(route('vigilador.toggle-working', $contrato))
             ->assertForbidden();
 
-        $this->actingAs($vigilador)->post(route('vigilador.toggle-working', $contrato))->assertRedirect();
-        $this->assertTrue($contrato->fresh()->is_working);
-        $this->assertDatabaseHas('notifications', [
-            'user_id' => $contrato->zona->user_id,
-            'contrato_id' => $contrato->id,
-        ]);
+        // El switch ya no cambia el estado: manda a Mi turno, donde la entrada
+        // se marca con la ubicación (ver Turnos\TurnoTest).
+        $this->actingAs($vigilador)->post(route('vigilador.toggle-working', $contrato))->assertRedirect(route('mi-turno'));
+        $this->assertFalse($contrato->fresh()->is_working);
     }
 
     public function test_admin_cannot_offer_to_a_vigilador_without_approved_documents(): void

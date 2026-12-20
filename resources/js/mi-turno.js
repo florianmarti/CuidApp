@@ -36,10 +36,69 @@ if (datos) {
             const preciso = posicion.precision <= datos.precisionMax;
             etiqueta.textContent = dentro ? `Estás en el punto (${Math.round(d)} m)` : `A ${Math.round(d)} m`;
             tarjeta.dataset.dentro = dentro ? '1' : '0';
-            boton.disabled = !(dentro && preciso) || boton.dataset.enviando === '1';
+            boton.disabled = !(dentro && preciso) || boton.dataset.enviando === '1' || boton.dataset.bloqueado === '1';
             boton.title = !preciso ? 'Tu GPS todavía no es preciso' : (!dentro ? `Acércate a menos de ${p.radio} m` : '');
         });
+        actualizarBotonesTurno();
     }
+
+    // ---------- Turno: entrada, llegada para el relevo y entrega ----------
+    // Se activan cuando el guardia está dentro de algún punto del predio.
+    // (Es una ayuda: el servidor vuelve a revisar la ubicación.)
+    function dentroDeAlgunPunto(ids) {
+        if (!posicion || posicion.precision > datos.precisionMax) return false;
+        return ids.some((id) => {
+            const p = datos.puntos[id];
+            return p && distanciaMetros(posicion.lat, posicion.lng, p.lat, p.lng) <= p.maximo;
+        });
+    }
+
+    function actualizarBotonesTurno() {
+        document.querySelectorAll('[data-turno-accion]').forEach((boton) => {
+            const ids = (boton.dataset.puntos || '').split(',').filter(Boolean);
+            const dentro = dentroDeAlgunPunto(ids);
+            boton.disabled = !dentro || boton.dataset.enviando === '1';
+            boton.title = dentro ? '' : 'Acércate a un punto del predio';
+        });
+    }
+
+    document.querySelectorAll('[data-turno-accion]').forEach((boton) => {
+        const mensaje = boton.closest('[data-turno]').querySelector('[data-mensaje]');
+        boton.addEventListener('click', async () => {
+            if (!posicion) {
+                mostrar(mensaje, 'Todavía no tenemos tu ubicación.', 'error');
+                return;
+            }
+            boton.dataset.enviando = '1';
+            boton.disabled = true;
+            boton.textContent = 'Enviando…';
+            try {
+                const formData = new FormData();
+                formData.append('latitud', posicion.lat);
+                formData.append('longitud', posicion.lng);
+                formData.append('precision', posicion.precision);
+                const respuesta = await fetch(boton.dataset.url, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+                    body: formData,
+                    credentials: 'same-origin',
+                });
+                const cuerpo = await respuesta.json().catch(() => ({}));
+                if (respuesta.ok) {
+                    mostrar(mensaje, cuerpo.mensaje, 'ok');
+                    setTimeout(() => window.location.reload(), 2500);
+                    return;
+                }
+                const errores = cuerpo.errors ? Object.values(cuerpo.errors).flat() : [];
+                mostrar(mensaje, errores[0] || cuerpo.message || 'No se pudo enviar. Intenta otra vez.', 'error');
+            } catch {
+                mostrar(mensaje, 'Sin conexión. Intenta otra vez cuando tengas señal.', 'error');
+            }
+            boton.dataset.enviando = '0';
+            boton.textContent = boton.dataset.texto;
+            actualizarBotonesTurno();
+        });
+    });
 
     if (!('geolocation' in navigator)) {
         pintarEstado('Tu navegador no da la ubicación. Usa Chrome o Safari actualizados.', 'error');

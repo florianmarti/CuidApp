@@ -39,7 +39,18 @@ trait ConEscenarioDeRondines
         // El punto ya existía antes del periodo que se reporta.
         $punto->forceFill(['created_at' => now()->subDays(10)])->save();
 
-        return compact('dueno', 'zona', 'guardia', 'contrato', 'punto');
+        // Los rondines solo se aceptan con el turno abierto: el guardia ya
+        // marcó su entrada.
+        $turno = new \App\Models\Turno;
+        $turno->forceFill([
+            'zona_id' => $zona->id,
+            'contrato_id' => $contrato->id,
+            'vigilador_id' => $guardia->id,
+            'inicio_en' => now()->subDays(10),
+            'relevo_programado_en' => now()->addDays(30),
+        ])->save();
+
+        return compact('dueno', 'zona', 'guardia', 'contrato', 'punto', 'turno');
     }
 
     /** Crea un rondín directo en la base (para probar el reporte sin pasar por HTTP). */

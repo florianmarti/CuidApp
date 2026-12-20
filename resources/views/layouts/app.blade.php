@@ -22,6 +22,7 @@
                     <a href="{{ route('admin.contratos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.contratos') ? 'bg-gray-700' : '' }}">Contratos</a>
                     <a href="{{ route('admin.vigiladores') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.vigiladores') ? 'bg-gray-700' : '' }}">Vigiladores</a>
                     <a href="{{ route('admin.puntos.zonas') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.puntos.*') ? 'bg-gray-700' : '' }}">Predios y puntos</a>
+                    <a href="{{ route('admin.relevos') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.relevos') ? 'bg-gray-700' : '' }}">Relevos</a>
                     <a href="{{ route('admin.reportes.index') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.reportes.*') ? 'bg-gray-700' : '' }}">Reportes</a>
                     <a href="{{ route('admin.solicitudes.index') }}" class="block py-2 px-4 text-gray-200 hover:bg-gray-700 rounded {{ request()->routeIs('admin.solicitudes.*') ? 'bg-gray-700' : '' }}">Solicitudes de demo</a>
                 </nav>

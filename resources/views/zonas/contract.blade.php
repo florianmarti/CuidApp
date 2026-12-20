@@ -16,8 +16,9 @@
                             <x-input-label for="type" :value="__('Tipo de contrato')" class="text-gray-200" />
                             <select id="type" name="type" class="mt-1 block w-full bg-gray-700 text-gray-200 border-gray-600 rounded-md" required>
                                 <option value="" disabled selected>Selecciona un tipo de contrato</option>
-                                <option value="Diurno">Diurno (09:00am - 05:00pm)</option>
-                                <option value="Nocturno">Nocturno (22:00pm - 06:00am)</option>
+                                @foreach (\App\Models\Contrato::TIPOS as $valor => $etiqueta)
+                                    <option value="{{ $valor }}" @selected(old('type', null) === $valor)>{{ $etiqueta }}</option>
+                                @endforeach
                             </select>
                             <x-input-error :messages="$errors->get('type')" class="mt-2 text-red-300" />
                         </div>

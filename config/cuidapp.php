@@ -37,10 +37,25 @@ return [
         'horarios' => [
             'diurno' => ['07:00', '19:00'],
             'nocturno' => ['19:00', '07:00'],
+            // 24x24: siempre hay un guardia (inicio = fin = día completo).
+            '24x24' => ['00:00', '00:00'],
         ],
         // Días que vive el enlace público del reporte.
         'dias_enlace_reporte' => 30,
         // Fuente con acentos y ñ para estampar las fotos.
         'fuente' => resource_path('fonts/DejaVuSans.ttf'),
+    ],
+
+    /*
+    | Turnos y relevos.
+    */
+    'turnos' => [
+        // Minutos que tiene el saliente para confirmar "Entregar turno"
+        // después de que el entrante marca su llegada. Pasado ese tiempo el
+        // relevo se hace igual y se avisa al admin.
+        'minutos_para_entregar' => 15,
+        // Avisos cuando el relevo no llega (minutos después de la hora).
+        'aviso_retraso_1_min' => 15,
+        'aviso_retraso_2_min' => 120,
     ],
 ];
