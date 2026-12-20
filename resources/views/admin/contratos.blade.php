@@ -26,6 +26,7 @@
                     @if ($contratosPendientes->isEmpty())
                         <p>No hay solicitudes pendientes.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -51,6 +52,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -62,6 +64,7 @@
                     @if ($contratosOfertados->isEmpty())
                         <p>No hay contratos ofertados.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -82,6 +85,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -93,6 +97,7 @@
                     @if ($contratosActivos->isEmpty())
                         <p>No hay contratos activos.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -117,6 +122,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -128,6 +134,7 @@
                     @if ($contratosFinalizados->isEmpty())
                         <p>No hay contratos finalizados.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -152,6 +159,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -163,6 +171,7 @@
                     @if ($contratosRechazados->isEmpty())
                         <p>No hay contratos rechazados.</p>
                     @else
+                        <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-700">
                             <thead>
                                 <tr>
@@ -183,6 +192,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>
